@@ -120,6 +120,18 @@ class Client
 
     attr_reader :original_max_concurrency
 
+    class <<self
+        alias :global_instance :instance
+
+        def instance
+            if defined?( Arachni::Runtime ) && Arachni::Runtime.current
+                return Arachni::Runtime.current.http
+            end
+
+            global_instance
+        end
+    end
+
     def initialize
         super
         reset

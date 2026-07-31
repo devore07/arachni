@@ -28,6 +28,7 @@ require lib + 'component'
 require lib + 'platform'
 require lib + 'http'
 require lib + 'snapshot'
+require lib + 'runtime'
 require lib + 'parser'
 require lib + 'issue'
 require lib + 'check'
@@ -78,26 +79,33 @@ class Framework
     #   System options
     attr_reader :options
 
+    # @return   [Runtime]
+    #   Mutable resources owned by this scan.
+    attr_reader :runtime
+
     # @param    [Options]    options
     # @param    [Block]      block
     #   Block to be passed a {Framework} instance which will then be {#reset}.
-    def initialize( options = Options.instance, &block )
+    def initialize( options = nil, &block )
         Encoding.default_external = 'BINARY'
         Encoding.default_internal = 'BINARY'
 
-        @options = options
+        @runtime = Runtime.new( options || Options.copy )
+        @options = @runtime.options
 
-        # Initialize the Parts.
-        super()
+        runtime.activate do
+            # Initialize the Parts.
+            super()
 
-        # Little helper to run a piece of code and reset the framework to be
-        # ready to be reused.
-        if block_given?
-            begin
-                block.call self
-            ensure
-                clean_up
-                reset
+            # Little helper to run a piece of code and reset the framework to be
+            # ready to be reused.
+            if block_given?
+                begin
+                    block.call self
+                ensure
+                    clean_up
+                    reset
+                end
             end
         end
     end
@@ -107,6 +115,8 @@ class Framework
     # @param   [Block]  block
     #   A block to call after the audit has finished but before running {#reporters}.
     def run( &block )
+        return runtime.activate { run( &block ) } if Runtime.current != runtime
+
         prepare
         handle_signals
         return if aborted?
@@ -156,7 +166,7 @@ class Framework
         s << "runtime=#{stats[:runtime]} "
         s << "found-pages=#{stats[:found_pages]} "
         s << "audited-pages=#{stats[:audited_pages]} "
-        s << "issues=#{Data.issues.size} "
+        s << "issues=#{runtime.data.issues.size} "
 
         if @current_url
             s << "current_url=#{@current_url.inspect} "

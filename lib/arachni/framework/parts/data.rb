@@ -17,7 +17,7 @@ module Data
 
     # @return   [Data::Framework]
     def data
-        Arachni::Data.framework
+        runtime.data.framework
     end
 
     # @param    [Page]  page

@@ -26,84 +26,73 @@ class Data
     require_relative 'data/issues'
     require_relative 'data/plugins'
 
-class <<self
+    # Per-runtime data storage.
+    class Store
+        ATTRIBUTES = [:framework, :session, :issues, :plugins].freeze
 
-    # @return     [Framework]
-    attr_accessor :framework
+        attr_accessor *ATTRIBUTES
 
-    # @return     [Session]
-    attr_accessor :session
-
-    # @return     [Issues]
-    attr_accessor :issues
-
-    # @return     [Plugins]
-    attr_accessor :plugins
-
-    def reset
-        @framework = Framework.new
-        @session   = Session.new
-        @issues    = Issues.new
-        @plugins   = Plugins.new
-    end
-
-    def statistics
-        stats = {}
-        each do |attribute|
-            stats[attribute] = send(attribute).statistics
-        end
-        stats
-    end
-
-    # @param    [String]    directory
-    #   Location of the dump directory.
-    # @return   [String]
-    #   Location of the dump directory.
-    def dump( directory )
-        FileUtils.mkdir_p( directory )
-
-        each do |name, state|
-            state.dump( "#{directory}/#{name}/" )
+        def initialize
+            reset
         end
 
-        directory
-    end
-
-    # @param    [String]    directory
-    #   Location of the dump directory.
-    # @return   [Data]     `self`
-    def load( directory )
-        each do |name, state|
-            send( "#{name}=", state.class.load( "#{directory}/#{name}/" ) )
+        def reset
+            @framework = Framework.new
+            @session   = Session.new
+            @issues    = Issues.new
+            @plugins   = Plugins.new
+            self
         end
 
-        self
-    end
+        def statistics
+            each.each_with_object({}) do |(attribute, value), stats|
+                stats[attribute] = value.statistics
+            end
+        end
 
-    # Clears all data.
-    def clear
-        each { |_, state| state.clear }
-        self
-    end
+        def dump( directory )
+            FileUtils.mkdir_p directory
+            each { |name, state| state.dump "#{directory}/#{name}/" }
+            directory
+        end
 
-    private
+        def load( directory )
+            each do |name, state|
+                send "#{name}=", state.class.load( "#{directory}/#{name}/" )
+            end
+            self
+        end
 
-    def each( &block )
-        accessors.each do |attr|
-            block.call attr, send( attr )
+        def clear
+            each { |_, state| state.clear }
+            self
+        end
+
+        private
+
+        def each
+            return enum_for __method__ if !block_given?
+            ATTRIBUTES.each { |attribute| yield attribute, send( attribute ) }
         end
     end
 
-    def accessors
-        instance_variables.map do |ivar|
-            attribute = "#{ivar.to_s.gsub('@','')}"
-            next if !methods.include?( :"#{attribute}=" )
-            attribute.to_sym
-        end.compact
+    class <<self
+        def store
+            if defined?( Arachni::Runtime ) && Arachni::Runtime.current
+                return Arachni::Runtime.current.data
+            end
+
+            @store ||= Store.new
+        end
+
+        Store::ATTRIBUTES.each do |attribute|
+            define_method( attribute ) { store.send attribute }
+            define_method( "#{attribute}=" ) { |value| store.send "#{attribute}=", value }
+        end
+
+        [:reset, :statistics, :dump, :load, :clear].each do |method|
+            define_method( method ) { |*args| store.send method, *args }
+        end
     end
-
-end
-
-reset
 end
 end

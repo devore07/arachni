@@ -87,14 +87,16 @@ class Manager < Arachni::Component::Manager
             end rescue next
 
             @jobs[name] = Thread.new do
-                exception_jail( false ) do
-                    Thread.current[:instance] = instance
-                    Thread.current[:instance].run
-                    Thread.current[:instance].clean_up
-                end
+                @framework.runtime.activate do
+                    exception_jail( false ) do
+                        Thread.current[:instance] = instance
+                        Thread.current[:instance].run
+                        Thread.current[:instance].clean_up
+                    end
 
-                synchronize do
-                    @jobs.delete name
+                    synchronize do
+                        @jobs.delete name
+                    end
                 end
             end
         end
@@ -211,20 +213,22 @@ class Manager < Arachni::Component::Manager
     def restore
         schedule.each do |name, options|
             @jobs[name] = Thread.new do
-                exception_jail( false ) do
-                    if state.include? name
-                        Thread.current[:instance] = create( name, state[name][:options] )
-                        Thread.current[:instance].restore state[name][:data]
-                    else
-                        Thread.current[:instance] = create( name, options )
-                        Thread.current[:instance].prepare
-                    end
+                @framework.runtime.activate do
+                    exception_jail( false ) do
+                        if state.include? name
+                            Thread.current[:instance] = create( name, state[name][:options] )
+                            Thread.current[:instance].restore state[name][:data]
+                        else
+                            Thread.current[:instance] = create( name, options )
+                            Thread.current[:instance].prepare
+                        end
 
-                    Thread.current[:instance].run
-                    Thread.current[:instance].clean_up
+                        Thread.current[:instance].run
+                        Thread.current[:instance].clean_up
 
-                    synchronize do
-                        @jobs.delete name
+                        synchronize do
+                            @jobs.delete name
+                        end
                     end
                 end
             end

@@ -29,14 +29,16 @@ module State
         #   Restored instance.
         def restore( afs, &block )
             framework = new
-            framework.restore( afs )
+            framework.runtime.activate do
+                framework.restore( afs )
 
-            if block_given?
-                begin
-                    block.call framework
-                ensure
-                    framework.clean_up
-                    framework.reset
+                if block_given?
+                    begin
+                        block.call framework
+                    ensure
+                        framework.clean_up
+                        framework.reset
+                    end
                 end
             end
 
@@ -101,6 +103,9 @@ module State
     #
     # It stops the clock and waits for the plugins to finish up.
     def clean_up( shutdown_browsers = true )
+        if Runtime.current != runtime
+            return runtime.activate { clean_up shutdown_browsers }
+        end
         return if @cleaned_up
         @cleaned_up = true
 
@@ -145,6 +150,8 @@ module State
     #
     # Resets everything and allows the framework to be re-used.
     def reset
+        return runtime.activate { reset } if Runtime.current != runtime
+
         @cleaned_up  = false
         @browser_job = nil
 
@@ -166,7 +173,7 @@ module State
 
     # @return   [State::Framework]
     def state
-        Arachni::State.framework
+        runtime.state.framework
     end
 
     # @param   [String]    afs
@@ -175,6 +182,8 @@ module State
     # @return   [Framework]
     #   Restored instance.
     def restore( afs )
+        return runtime.activate { restore afs } if Runtime.current != runtime
+
         Snapshot.load afs
 
         browser_job_update_skip_states state.browser_skip_states

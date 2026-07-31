@@ -68,6 +68,7 @@ module Audit
     # @param    [Page]    page
     #   Runs loaded checks against `page`
     def audit_page( page )
+        return runtime.activate { audit_page page } if Runtime.current != runtime
         return if !page
 
         if page.scope.out?

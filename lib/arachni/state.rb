@@ -28,95 +28,76 @@ class State
     require_relative 'state/framework'
     require_relative 'state/http'
 
-class <<self
+    # Per-runtime state storage.
+    class Store
+        ATTRIBUTES =
+            [:options, :http, :plugins, :audit, :element_filter, :framework].freeze
 
-    # @return     [Options]
-    attr_accessor :options
+        attr_accessor *ATTRIBUTES
 
-    # @return     [HTTP]
-    attr_accessor :http
-
-    # @return     [Plugins]
-    attr_accessor :plugins
-
-    # @return     [Audit]
-    attr_accessor :audit
-
-    # @return     [ElementFilter]
-    attr_accessor :element_filter
-
-    # @return     [Framework]
-    attr_accessor :framework
-
-    def reset
-        @http           = HTTP.new
-        @plugins        = Plugins.new
-        @options        = Options.new
-        @audit          = Audit.new
-        @element_filter = ElementFilter.new
-        @framework      = Framework.new
-    end
-
-    def statistics
-        stats = {}
-        each do |attribute|
-            stats[attribute] = send(attribute).statistics
-        end
-        stats
-    end
-
-    # @param    [String]    directory
-    #   Location of the dump directory.
-    #
-    # @return   [String]
-    #   Location of the directory.
-    def dump( directory )
-        FileUtils.mkdir_p( directory )
-
-        each do |name, state|
-            state.dump( "#{directory}/#{name}/" )
+        def initialize
+            reset
         end
 
-        directory
-    end
-
-    # @param    [String]    directory
-    #   Location of the dump directory.
-    #
-    # @return   [State]
-    #   `self`
-    def load( directory )
-        each do |name, state|
-            send( "#{name}=", state.class.load( "#{directory}/#{name}/" ) )
+        def reset
+            @http           = HTTP.new
+            @plugins        = Plugins.new
+            @options        = Options.new
+            @audit          = Audit.new
+            @element_filter = ElementFilter.new
+            @framework      = Framework.new
+            self
         end
 
-        self
-    end
+        def statistics
+            each.each_with_object({}) do |(attribute, value), stats|
+                stats[attribute] = value.statistics
+            end
+        end
 
-    # Clears all states.
-    def clear
-        each { |_, state| state.clear }
-        self
-    end
+        def dump( directory )
+            FileUtils.mkdir_p directory
+            each { |name, state| state.dump "#{directory}/#{name}/" }
+            directory
+        end
 
-    private
+        def load( directory )
+            each do |name, state|
+                send "#{name}=", state.class.load( "#{directory}/#{name}/" )
+            end
+            self
+        end
 
-    def each( &block )
-        accessors.each do |attr|
-            block.call attr, send( attr )
+        def clear
+            each { |_, state| state.clear }
+            self
+        end
+
+        private
+
+        def each
+            return enum_for __method__ if !block_given?
+            ATTRIBUTES.each { |attribute| yield attribute, send( attribute ) }
         end
     end
 
-    def accessors
-        instance_variables.map do |ivar|
-            attribute = "#{ivar.to_s.gsub('@','')}"
-            next if !methods.include?( :"#{attribute}=" )
-            attribute
-        end.compact.map(&:to_sym)
+    class <<self
+        def store
+            if defined?( Arachni::Runtime ) && Arachni::Runtime.current
+                return Arachni::Runtime.current.state
+            end
+
+            @store ||= Store.new
+        end
+
+        Store::ATTRIBUTES.each do |attribute|
+            define_method( attribute ) { store.send attribute }
+            define_method( "#{attribute}=" ) { |value| store.send "#{attribute}=", value }
+        end
+
+        [:reset, :statistics, :dump, :load, :clear].each do |method|
+            define_method( method ) { |*args| store.send method, *args }
+        end
     end
-
-end
-
-reset
 end
 end
