@@ -133,6 +133,7 @@ class Client
     end
 
     def initialize
+        @runtime = Runtime.current if defined?( Runtime )
         super
         reset
     end
@@ -226,10 +227,12 @@ class Client
 
     # @return    [CookieJar]
     def cookie_jar
+        return @runtime.state.http.cookie_jar if @runtime
         State.http.cookie_jar
     end
 
     def headers
+        return @runtime.state.http.headers if @runtime
         State.http.headers
     end
 

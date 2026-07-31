@@ -310,12 +310,18 @@ action_main() {
         a5-check)
             bundle exec rspec \
                 spec/arachni/runtime_spec.rb \
+                spec/arachni/runtime_concurrency_spec.rb \
                 spec/arachni/options_spec.rb \
                 spec/arachni/data \
                 spec/arachni/state \
                 --fail-fast
             bundle exec rspec \
                 spec/arachni/framework_spec.rb:8:17:29:37:43:49:58:70:131:173:177:182:195 \
+                --fail-fast
+            bundle exec rspec \
+                spec/arachni/http/client_spec.rb:27:81:195:272:320:350:355:364:372:391:411 \
+                spec/arachni/http/request_spec.rb:946:951:959:995:999 \
+                spec/arachni/session_spec.rb:41:46:58:65:73:90:141:163:271:279:338:344:351:390:398:404:410:421:426:438:447:455:466:472:537 \
                 --fail-fast
             ;;
         secrets-check)

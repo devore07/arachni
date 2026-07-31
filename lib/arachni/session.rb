@@ -62,11 +62,14 @@ class Session
     #   {HTTP::Client#request} options for {#logged_in?}.
     attr_accessor :check_options
 
-    def initialize
+    def initialize( runtime = Runtime.current )
+        @runtime = runtime
         @check_options = {}
     end
 
     def clean_up
+        return @runtime.activate { clean_up } if inactive_runtime?
+
         configuration.clear
         shutdown_browser
     end
@@ -85,6 +88,8 @@ class Session
     # @raise    [Error::NoLoginCheck]
     #   If no login-check has been configured.
     def cookie( &block )
+        return @runtime.activate { cookie( &block ) } if inactive_runtime?
+
         return block.call( @session_cookie ) if @session_cookie
         fail Error::NoLoginCheck, 'No login-check has been configured.' if !has_login_check?
 
@@ -107,6 +112,7 @@ class Session
     end
 
     def configuration
+        return @runtime.data.session.configuration if @runtime
         Data.session.configuration
     end
 
@@ -136,6 +142,10 @@ class Session
     #   If a block and a :url are given, the request will run async and the
     #   block will be called with the result of this method.
     def find_login_form( opts = {}, &block )
+        if inactive_runtime?
+            return @runtime.activate { find_login_form opts, &block }
+        end
+
         async = block_given?
 
         requires_password = (opts[:requires_password].nil? ? true : opts[:requires_password])
@@ -194,6 +204,8 @@ class Session
     #   `true` if logged-in, `false` otherwise, `nil` if there's no log-in
     #   capability.
     def ensure_logged_in
+        return @runtime.activate { ensure_logged_in } if inactive_runtime?
+
         return if !can_login?
         return true if logged_in?
 
@@ -236,6 +248,8 @@ class Session
     # @raise    [Error::FormNotFound]
     #   If the form could not be found.
     def login( raise = false )
+        return @runtime.activate { login raise } if inactive_runtime?
+
         fail Error::NotConfigured, 'Please configure the session first.' if !configured?
 
         refresh_browser
@@ -272,6 +286,10 @@ class Session
     # @raise    [Error::NoLoginCheck]
     #   If no login-check has been configured.
     def logged_in?( http_options = {}, &block )
+        if inactive_runtime?
+            return @runtime.activate { logged_in? http_options, &block }
+        end
+
         fail Error::NoLoginCheck if !has_login_check?
 
         http_options = http_options.merge(
@@ -285,8 +303,8 @@ class Session
         print_debug 'Performing login check.'
 
         bool = nil
-        http.request( Options.session.check_url, http_options ) do |response|
-            bool = !!response.body.match( Options.session.check_pattern )
+        http.request( options.session.check_url, http_options ) do |response|
+            bool = !!response.body.match( options.session.check_pattern )
 
             print_debug "Login check done: #{bool}"
 
@@ -303,19 +321,28 @@ class Session
     # @return   [Bool]
     #   `true` if a login check exists, `false` otherwise.
     def has_login_check?
-        !!@login_check || !!(Options.session.check_url && Options.session.check_pattern)
+        !!@login_check ||
+            !!(options.session.check_url && options.session.check_pattern)
     end
 
     # @return   [HTTP::Client]
     def http
-        HTTP::Client
+        @runtime ? @runtime.http : HTTP::Client
     end
 
     def has_browser?
-        Browser.has_executable? && Options.scope.dom_depth_limit > 0
+        Browser.has_executable? && options.scope.dom_depth_limit > 0
     end
 
     private
+
+    def options
+        @runtime ? @runtime.options : Options.instance
+    end
+
+    def inactive_runtime?
+        @runtime && Runtime.current != @runtime
+    end
 
     def login_from_sequence
         print_debug "Logging in via sequence: #{@login_sequence}"
