@@ -16,8 +16,7 @@ describe Arachni::TrustedLocal do
     end
 
     after do
-        @framework.reset
-        Arachni::Snapshot.reset
+        @framework.clean_up
         reset_options
         FileUtils.rm_f [@profile, @legacy_profile, @snapshot]
 

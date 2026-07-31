@@ -38,7 +38,6 @@ describe Arachni::Element::LinkTemplate::DOM do
 
     after :each do
         @framework.clean_up
-        @framework.reset
     end
 
     subject { @link }

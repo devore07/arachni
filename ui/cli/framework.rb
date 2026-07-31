@@ -29,12 +29,13 @@ class Framework
         # Instantiate the big-boy!
         @framework = Arachni::Framework.new
 
-        parse_options
+        @framework.runtime.activate do
+            parse_options
 
-        # Reset the framework's HTTP interface so that options will take effect.
-        @framework.http.reset
-
-        @framework.reset_trainer
+            # Reset the framework's HTTP interface so that options will take effect.
+            @framework.http.reset
+            @framework.initialize_trainer
+        end
 
         @show_command_screen = nil
         @cleanup_handler     = nil
@@ -178,7 +179,7 @@ class Framework
     end
 
     def print_issues( unmute = false )
-        super( Data.issues.all, unmute )
+        super( @framework.runtime.data.issues.all, unmute )
     end
 
     # Handles Ctrl+C signals.
@@ -404,7 +405,7 @@ class Framework
     # Loads checks, reports, saves/loads profiles etc.
     # It basically prepares the framework before calling {Arachni::Framework#run}.
     def parse_options
-        parser = OptionParser.new
+        parser = OptionParser.new @framework
 
         parser.daemon_friendly
         parser.authorized_by
@@ -494,7 +495,7 @@ class Framework
     end
 
     def options
-        Arachni::Options
+        @framework.options
     end
 
 end

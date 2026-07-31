@@ -63,6 +63,10 @@ class BrowserCluster
     #   Number of pending jobs.
     attr_reader :pending_job_counter
 
+    # @return   [Runtime, nil]
+    #   Runtime which owns this cluster.
+    attr_reader :runtime
+
     # @param    [Hash]  options
     # @option   options [Integer]   :pool_size (5)
     #   Amount of {Worker browsers} to add to the pool.
@@ -74,6 +78,7 @@ class BrowserCluster
     # @raise    ArgumentError   On missing `:handler` option.
     def initialize( options = {} )
         super()
+        @runtime = options.delete( :runtime )
 
         {
             pool_size: Options.browser_cluster.pool_size
@@ -98,6 +103,10 @@ class BrowserCluster
         # #job_done.
         @pending_jobs = Hash.new(0)
         @pending_job_counter = 0
+        @queued_job_count    = 0
+        @completed_job_count = 0
+        @time_out_count      = 0
+        @total_job_time      = 0.0
 
         # Jobs are off-loaded to disk.
         @jobs = Support::Database::Queue.new
@@ -116,6 +125,11 @@ class BrowserCluster
     #   Javascript token used to namespace the custom JS environment.
     def javascript_token
         Browser::Javascript::TOKEN
+    end
+
+    def activate( &block )
+        return runtime.activate( &block ) if runtime
+        block.call
     end
 
     # @note Operates in non-blocking mode.
@@ -148,7 +162,7 @@ class BrowserCluster
 
             notify_on_queue job
 
-            self.class.increment_queued_job_count
+            increment_queued_job_count
 
             @pending_job_counter  += 1
             @pending_jobs[job.id] += 1
@@ -384,69 +398,51 @@ class BrowserCluster
     end
 
     def increment_queued_job_count
-        synchronize do
-            self.class.increment_queued_job_count
-        end
+        synchronize { @queued_job_count += 1 }
     end
 
     def increment_completed_job_count
-        synchronize do
-            self.class.increment_completed_job_count
-        end
+        synchronize { @completed_job_count += 1 }
     end
 
     def increment_time_out_count
-        synchronize do
-            self.class.increment_time_out_count
-        end
+        synchronize { @time_out_count += 1 }
     end
 
     def add_to_total_job_time( time )
-        synchronize do
-            self.class.add_to_total_job_time( time )
-        end
+        synchronize { @total_job_time += time.to_f }
     end
 
-    def self.seconds_per_job
+    def seconds_per_job
         n = (total_job_time / Float( completed_job_count ))
         n.nan? ? 0 : n
     end
 
-    def self.increment_queued_job_count
-        @queued_job_count ||= 0
-        @queued_job_count += 1
+    def completed_job_count
+        @completed_job_count
     end
 
-    def self.increment_completed_job_count
-        @completed_job_count ||= 0
-        @completed_job_count += 1
+    def total_job_time
+        @total_job_time
     end
 
-    def self.increment_time_out_count
-        @time_out_count ||= 0
-        @time_out_count += 1
+    def self.empty_statistics
+        {
+            seconds_per_job:     0,
+            total_job_time:      0,
+            queued_job_count:    0,
+            completed_job_count: 0,
+            time_out_count:      0
+        }
     end
 
-    def self.completed_job_count
-        @completed_job_count.to_i
-    end
-
-    def self.total_job_time
-        @total_job_time.to_i
-    end
-
-    def self.add_to_total_job_time( time )
-        @total_job_time ||= 0.0
-        @total_job_time += time.to_f
-    end
-
-    def self.statistics
+    def statistics
         {
             seconds_per_job:     seconds_per_job,
             total_job_time:      total_job_time,
-            queued_job_count:    @queued_job_count    || 0,
-            completed_job_count: @completed_job_count || 0,
-            time_out_count:      @time_out_count      || 0
+            queued_job_count:    @queued_job_count,
+            completed_job_count: @completed_job_count,
+            time_out_count:      @time_out_count
         }
     end
 

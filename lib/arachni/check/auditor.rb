@@ -36,10 +36,6 @@ module Check
 #
 # @author Tasos "Zapotek" Laskos <tasos.laskos@arachni-scanner.com>
 module Auditor
-    def self.reset
-        audited.clear
-    end
-
     def self.has_timeout_candidates?
         Element::Capabilities::Analyzable.has_timeout_candidates?
     end
@@ -140,11 +136,13 @@ module Auditor
             end
 
             def self.issue_counter
-                @issue_counter ||= 0
+                State.audit.metadata[:issue_counters] ||= Hash.new( 0 )
+                State.audit.metadata[:issue_counters][self]
             end
 
             def self.issue_counter=( int )
-                @issue_counter = int
+                State.audit.metadata[:issue_counters] ||= Hash.new( 0 )
+                State.audit.metadata[:issue_counters][self] = int
             end
 
             def increment_issue_counter

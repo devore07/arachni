@@ -32,6 +32,8 @@ module Report
     # @return    [Report]
     #   Scan results.
     def report
+        return runtime.activate { report } if Runtime.current != runtime
+
         opts = options.to_hash.deep_clone
 
         # restore the original redundancy rules and their counters
@@ -40,7 +42,7 @@ module Report
         Arachni::Report.new(
             options:         options,
             sitemap:         sitemap,
-            issues:          Arachni::Data.issues.sort,
+            issues:          runtime.data.issues.sort,
             plugins:         @plugins.results,
             start_datetime:  @start_datetime,
             finish_datetime: @finish_datetime
@@ -66,6 +68,10 @@ module Report
     # @raise    [Component::Options::Error::Invalid]
     #   If the requested reporter doesn't format the scan results as a String.
     def report_as( name, external_report = report )
+        if Runtime.current != runtime
+            return runtime.activate { report_as name, external_report }
+        end
+
         if !@reporters.available.include?( name.to_s )
             fail Component::Error::NotFound, "Reporter '#{name}' could not be found."
         end
@@ -79,12 +85,12 @@ module Report
                      "Reporter '#{name}' cannot format the audit results as a String."
             end
 
-            outfile = "#{Options.paths.tmpdir}/#{generate_token}"
+            outfile = runtime.own_path "#{options.paths.tmpdir}/#{generate_token}"
             @reporters.run( name, external_report, outfile: outfile )
 
             IO.binread( outfile )
         ensure
-            File.delete( outfile ) if outfile && File.exists?( outfile )
+            runtime.release_path outfile if outfile
             @reporters.clear
             @reporters.load loaded
         end

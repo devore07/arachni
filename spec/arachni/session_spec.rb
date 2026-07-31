@@ -8,7 +8,7 @@ describe Arachni::Session do
     end
 
     before(:each) do
-        @opts.url = @url
+        @opts = Arachni::Options.instance.tap { |o| o.url = @url }
     end
     after( :each ) do
         @session.clean_up if @session

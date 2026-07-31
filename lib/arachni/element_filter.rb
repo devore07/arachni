@@ -19,12 +19,6 @@ class <<self
 
     TYPES = State::ElementFilter::TYPES
 
-    def reset
-        @mutex = Mutex.new
-        State.element_filter.clear
-        nil
-    end
-
     # @!method links
     #
     #   @return    [Support::LookUp::HashSet]
@@ -188,12 +182,10 @@ class <<self
     private
 
     def synchronize( &block )
-        @mutex.synchronize( &block )
+        (@mutex ||= Mutex.new).synchronize( &block )
     end
 
 end
-
-reset
 end
 
 end

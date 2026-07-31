@@ -300,7 +300,7 @@ describe Arachni::Framework::Parts::Audit do
 
         context "when #{Arachni::Options}#platforms" do
             before do
-                Arachni::Platform::Manager.reset
+                Arachni::Platform::Manager.clear
                 subject.options.paths.fingerprinters = fixtures_path + '/empty/'
             end
 

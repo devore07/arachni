@@ -29,36 +29,19 @@ module State
         #   Restored instance.
         def restore( afs, &block )
             framework = new
-            framework.restore( afs )
+            framework.runtime.activate do
+                framework.restore( afs )
 
-            if block_given?
-                begin
-                    block.call framework
-                ensure
-                    framework.clean_up
-                    framework.reset
+                if block_given?
+                    begin
+                        block.call framework
+                    ensure
+                        framework.clean_up
+                    end
                 end
             end
 
             framework
-        end
-
-        # @note You should first reset {Arachni::Options}.
-        #
-        # Resets everything and allows the framework environment to be re-used.
-        def reset
-            Arachni::State.clear
-            Arachni::Data.clear
-
-            Arachni::Platform::Manager.reset
-            Arachni::Check::Auditor.reset
-            ElementFilter.reset
-            Element::Capabilities::Auditable.reset
-            Element::Capabilities::Analyzable.reset
-            Arachni::Check::Manager.reset
-            Arachni::Plugin::Manager.reset
-            Arachni::Reporter::Manager.reset
-            HTTP::Client.reset
         end
     end
 
@@ -101,6 +84,9 @@ module State
     #
     # It stops the clock and waits for the plugins to finish up.
     def clean_up( shutdown_browsers = true )
+        if Runtime.current != runtime
+            return runtime.activate { clean_up shutdown_browsers }
+        end
         return if @cleaned_up
         @cleaned_up = true
 
@@ -132,41 +118,18 @@ module State
         @session.clean_up
         @session = nil
 
+        runtime.clean_up
         true
     end
 
     # @private
-    def reset_trainer
+    def initialize_trainer
         @trainer = Trainer.new( self )
-    end
-
-    # @note Prefer this from {.reset} if you already have an instance.
-    # @note You should first reset {Arachni::Options}.
-    #
-    # Resets everything and allows the framework to be re-used.
-    def reset
-        @cleaned_up  = false
-        @browser_job = nil
-
-        @failures.clear
-        @retries.clear
-
-        # This needs to happen before resetting the other components so they
-        # will be able to put in their hooks.
-        self.class.reset
-
-        clear_observers
-        reset_trainer
-        reset_session
-
-        @checks.clear
-        @reporters.clear
-        @plugins.clear
     end
 
     # @return   [State::Framework]
     def state
-        Arachni::State.framework
+        runtime.state.framework
     end
 
     # @param   [String]    afs
@@ -175,6 +138,8 @@ module State
     # @return   [Framework]
     #   Restored instance.
     def restore( afs )
+        return runtime.activate { restore afs } if Runtime.current != runtime
+
         Snapshot.load afs
 
         browser_job_update_skip_states state.browser_skip_states
@@ -313,6 +278,8 @@ module State
     # @return   [String,nil]
     #   Path to the state file `wait` is `true`, `nil` otherwise.
     def suspend( wait = true )
+        return runtime.activate { suspend wait } if Runtime.current != runtime
+
         state.suspend( wait )
         return snapshot_path if wait
         nil
@@ -348,7 +315,7 @@ module State
         Snapshot.restored? ? @plugins.restore : @plugins.run
     end
 
-    def reset_session
+    def initialize_session
         @session.clean_up if @session
         @session = Session.new
     end

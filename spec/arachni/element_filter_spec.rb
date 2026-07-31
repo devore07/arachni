@@ -1,7 +1,7 @@
 require 'spec_helper'
 
 describe Arachni::ElementFilter do
-    before( :each ) { described_class.reset }
+    before( :each ) { Arachni::State.element_filter.clear }
 
     subject { described_class }
     let(:page) { Factory[:page] }

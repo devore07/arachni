@@ -59,7 +59,6 @@ describe Arachni::Check::Auditor do
 
     after :each do
         @framework.clean_up
-        @framework.reset
     end
 
     after :all do
@@ -793,7 +792,7 @@ describe Arachni::Check::Auditor do
             @seed = 'my_seed'
             @default_input_value = 'blah'
             issues.clear
-            Arachni::Element::Capabilities::Auditable.reset
+            Arachni::State.audit.clear
          end
 
         context 'when called with no options' do

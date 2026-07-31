@@ -2,7 +2,7 @@ require 'spec_helper'
 
 describe Arachni::Element::Capabilities::Analyzable::Differential do
 
-    before :all do
+    before :each do
         Arachni::Options.url = @url = web_server_url_for( :differential )
         Arachni::Options.audit.elements :links
 
@@ -10,7 +10,7 @@ describe Arachni::Element::Capabilities::Analyzable::Differential do
     end
 
     after :each do
-        @auditor.framework.reset
+        @auditor.framework.clean_up
     end
 
     subject { Arachni::Element::Link.new( url: url, inputs: inputs ).tap { |e| e.auditor = auditor } }
@@ -127,7 +127,7 @@ describe Arachni::Element::Capabilities::Analyzable::Differential do
 
                 expect(issues).to be_empty
 
-                Arachni::Element::Capabilities::Auditable.reset
+                Arachni::State.audit.clear
 
                 subject.differential_analysis( @opts.merge( timeout: 3_000 ) )
                 auditor.http.run

@@ -35,13 +35,6 @@ class Manager < Arachni::Component::Manager
         end
     end
 
-    def self.reset
-        remove_constants( NAMESPACE )
-    end
-    def reset
-        self.class.reset
-    end
-
     private
 
     def paths

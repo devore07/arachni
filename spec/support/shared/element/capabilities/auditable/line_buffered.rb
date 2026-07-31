@@ -739,7 +739,7 @@ shared_examples_for 'line_buffered_auditable' do
                 run
                 expect(ran).to be_truthy
 
-                Arachni::Element::Capabilities::Auditable.reset
+                Arachni::State.audit.clear
 
                 def auditor.skip?( elem )
                     true
@@ -750,7 +750,7 @@ shared_examples_for 'line_buffered_auditable' do
                 run
                 expect(ran).to be_falsey
 
-                Arachni::Element::Capabilities::Auditable.reset
+                Arachni::State.audit.clear
 
                 def auditor.skip?( elem )
                     false
@@ -770,7 +770,7 @@ shared_examples_for 'line_buffered_auditable' do
                 run
                 expect(ran).to be_truthy
 
-                Arachni::Element::Capabilities::Auditable.reset
+                Arachni::State.audit.clear
 
                 def auditable.skip?( elem )
                     true
@@ -781,7 +781,7 @@ shared_examples_for 'line_buffered_auditable' do
                 run
                 expect(ran).to be_falsey
 
-                Arachni::Element::Capabilities::Auditable.reset
+                Arachni::State.audit.clear
 
                 def auditable.skip?( elem )
                     false

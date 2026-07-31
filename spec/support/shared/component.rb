@@ -6,7 +6,7 @@ shared_examples_for "component" do
 
         @name = name
     end
-    after( :all ) { framework.reset }
+    after( :all ) { @f&.clean_up }
 
     def self.use_https
         # before( :all ) { options.url.gsub!( 'http', 'https' ) }
@@ -29,10 +29,6 @@ shared_examples_for "component" do
 
     def framework
         @f ||= Arachni::Framework.new
-    end
-
-    def reset_framework
-        @f = nil
     end
 
     def session

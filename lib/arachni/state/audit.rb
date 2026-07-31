@@ -23,8 +23,11 @@ class State
 class Audit
     extend ::Forwardable
 
+    attr_reader :metadata
+
     def initialize
         @collection = Support::LookUp::HashSet.new( hasher: :persistent_hash )
+        @metadata   = {}
     end
 
     def statistics
@@ -33,8 +36,13 @@ class Audit
         }
     end
 
-    [:<<, :merge, :include?, :clear, :empty?, :any?, :size, :hash, :==].each do |method|
+    [:<<, :merge, :include?, :empty?, :any?, :size, :hash, :==].each do |method|
         def_delegator :collection, method
+    end
+
+    def clear
+        collection.clear
+        metadata.clear
     end
 
     def dump( directory )

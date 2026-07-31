@@ -174,13 +174,13 @@ module Signature
 
     def find_signatures( signatures, response, opts )
         k = [signatures, response.body]
-        return if SIGNATURE_CACHE[:match][k] == false
+        return if signature_cache[:match][k] == false
 
         case signatures
             when Regexp, String, Array
                 [signatures].flatten.compact.each do |signature|
                     res = find_signature( signature, response, opts )
-                    SIGNATURE_CACHE[:match][k] ||= !!res
+                    signature_cache[:match][k] ||= !!res
                 end
 
             when Hash
@@ -188,7 +188,7 @@ module Signature
                     [signatures[opts[:platform]]].flatten.compact.each do |p|
                         [p].flatten.compact.each do |signature|
                             res = find_signature( signature, response, opts )
-                            SIGNATURE_CACHE[:match][k] ||= !!res
+                            signature_cache[:match][k] ||= !!res
                         end
                     end
 
@@ -199,7 +199,7 @@ module Signature
 
                         [p].flatten.compact.each do |signature|
                             res = find_signature( signature, response, dopts )
-                            SIGNATURE_CACHE[:match][k] ||= !!res
+                            signature_cache[:match][k] ||= !!res
                         end
                     end
                 end
@@ -215,7 +215,7 @@ module Signature
 
                         [p].flatten.compact.each do |signature|
                             res = find_signature( signature, response, dopts )
-                            SIGNATURE_CACHE[:match][k] ||= !!res
+                            signature_cache[:match][k] ||= !!res
                         end
                     end
         end
@@ -239,9 +239,9 @@ module Signature
         return if substring.to_s.empty?
 
         k = [substring, response.body]
-        return if SIGNATURE_CACHE[:match][k] == false
+        return if signature_cache[:match][k] == false
 
-        SIGNATURE_CACHE[:match][k] = includes = response.body.include?( substring )
+        signature_cache[:match][k] = includes = response.body.include?( substring )
         return if !includes || ignore?( response, opts )
 
         control_and_log(
@@ -257,14 +257,14 @@ module Signature
 
     def match_regexp_and_log( regexp, response, opts )
         k = [regexp, response.body]
-        return if SIGNATURE_CACHE[:match][k] == false
+        return if signature_cache[:match][k] == false
 
         match_data = response.body.match( regexp )
         return if !match_data
 
         match_data = match_data[0].to_s
 
-        SIGNATURE_CACHE[:match][k] = !match_data.empty?
+        signature_cache[:match][k] = !match_data.empty?
 
         return if match_data.empty? || ignore?( response, opts )
 
@@ -299,6 +299,10 @@ module Signature
         else
             response.body.include?( signature )
         end
+    end
+
+    def signature_cache
+        Runtime.current ? Runtime.current.signature_cache : SIGNATURE_CACHE
     end
 
     def control_and_log( issue )

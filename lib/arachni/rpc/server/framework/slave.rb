@@ -28,6 +28,8 @@ module Slave
     #
     # @private
     def set_master( url, token )
+        return runtime.activate { set_master url, token } if Runtime.current != runtime
+
         # If we're already a member of a multi-Instance operation bail out.
         return false if !solo?
 
@@ -39,7 +41,7 @@ module Slave
         # Start the clock and run the plugins.
         prepare
 
-        Thread.new { browser_cluster }
+        Thread.new { runtime.activate { browser_cluster } }
 
         @master = connect_to_instance( url: url, token: token )
 
@@ -47,10 +49,10 @@ module Slave
         @issue_buffer = []
 
         # Don't store issues locally -- will still filter duplicate issues though.
-        Data.issues.do_not_store
+        runtime.data.issues.do_not_store
 
         # Buffer discovered issues...
-        Data.issues.on_new do |issue|
+        runtime.data.issues.on_new do |issue|
             @issue_buffer << issue
         end
         # ... and flush it on each page audit.
@@ -76,6 +78,8 @@ module Slave
     #   {#push_to_page_queue pushed to the page queue}, if not the audit
     #   will start right away.
     def process_pages( pages )
+        return runtime.activate { process_pages pages } if Runtime.current != runtime
+
         pages.each { |page| push_to_page_queue Page.from_rpc_data( page ), true }
 
         return if @audit_page_running
@@ -83,11 +87,13 @@ module Slave
 
         # Thread.abort_on_exception = true
         Thread.new do
-            exception_jail( false ) { audit }
+            runtime.activate do
+                exception_jail( false ) { audit }
 
-            sitrep( issues: @issue_buffer.dup, audit_done: true )
-            @issue_buffer.clear
-            @audit_page_running = false
+                sitrep( issues: @issue_buffer.dup, audit_done: true )
+                @issue_buffer.clear
+                @audit_page_running = false
+            end
         end
 
         nil

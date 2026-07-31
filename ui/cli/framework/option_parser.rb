@@ -18,11 +18,14 @@ class OptionParser < UI::CLI::OptionParser
 
     attr_reader :framework
 
-    def initialize
-        super
-
+    def initialize( framework = nil )
         # Listing components can be handled here but we need a framework for that.
-        @framework = Arachni::Framework.new
+        @framework = framework || Arachni::Framework.new
+        super()
+    end
+
+    def options
+        framework.options
     end
 
     def authorized_by

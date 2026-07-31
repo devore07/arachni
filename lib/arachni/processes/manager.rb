@@ -18,6 +18,18 @@ module Processes
 class Manager
     include Singleton
 
+    class << self
+        alias :global_instance :instance
+
+        def instance
+            if defined?( Arachni::Runtime ) && Arachni::Runtime.current
+                return Arachni::Runtime.current.processes
+            end
+
+            global_instance
+        end
+    end
+
     RUNNER = "#{File.dirname( __FILE__ )}/executables/base.rb"
     TERM_TIMEOUT = 2
     KILL_TIMEOUT = 2
@@ -26,7 +38,8 @@ class Manager
     # @return   [Array<Integer>] PIDs of all running processes.
     attr_reader :pids
 
-    def initialize
+    def initialize( runtime = (Runtime.current if defined?( Runtime )) )
+        @runtime        = runtime
         @pids           = []
         @discard_output = true
     end
@@ -137,6 +150,10 @@ class Manager
     # @return   [Integer]
     #   PID of the process.
     def spawn( executable, options = {} )
+        if @runtime && Runtime.current != @runtime
+            return @runtime.activate { spawn executable, options }
+        end
+
         fork = options.delete(:fork)
         fork = false if fork.nil?
 
@@ -192,16 +209,12 @@ class Manager
                     $stderr.reopen( Arachni.null_device, 'w' )
                 end
 
-                # Careful, Framework.reset will remove objects from Data
-                # structures which off-load to disk, those files however belong
-                # to our parent and should not be touched, thus, we remove
-                # any references to them.
+                # Queue files belong to the parent; the child must not retain
+                # references to them.
                 Data.framework.page_queue.disk.clear
                 Data.framework.url_queue.disk.clear
                 Data.framework.rpc.distributed_page_queue.disk.clear
 
-                # Provide a clean slate.
-                Framework.reset
                 Reactor.stop
 
                 ENV['arachni_options'] = encoded_arachni_options

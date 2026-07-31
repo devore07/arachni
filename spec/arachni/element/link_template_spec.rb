@@ -22,7 +22,7 @@ describe Arachni::Element::LinkTemplate do
     end
 
     after :each do
-        @framework.reset
+        @framework.clean_up
     end
 
     let(:auditor) { @auditor }

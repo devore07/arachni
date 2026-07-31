@@ -9,7 +9,6 @@ describe Arachni::Snapshot do
     end
 
     after do
-        subject.reset
         Arachni::Data.clear
         Arachni::State.clear
         reset_options

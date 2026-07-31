@@ -120,7 +120,20 @@ class Client
 
     attr_reader :original_max_concurrency
 
+    class <<self
+        alias :global_instance :instance
+
+        def instance
+            if defined?( Arachni::Runtime ) && Arachni::Runtime.current
+                return Arachni::Runtime.current.http
+            end
+
+            global_instance
+        end
+    end
+
     def initialize
+        @runtime = Runtime.current if defined?( Runtime )
         super
         reset
     end
@@ -214,10 +227,12 @@ class Client
 
     # @return    [CookieJar]
     def cookie_jar
+        return @runtime.state.http.cookie_jar if @runtime
         State.http.cookie_jar
     end
 
     def headers
+        return @runtime.state.http.headers if @runtime
         State.http.headers
     end
 

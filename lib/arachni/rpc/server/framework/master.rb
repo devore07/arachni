@@ -148,7 +148,7 @@ module Master
     # @return   [Bool]
     #   `true` on success, `false` on invalid `token`.
     def update_issues( issues )
-        issues.each { |issue| Data.issues << issue }
+        issues.each { |issue| runtime.data.issues << issue }
         true
     end
 
@@ -208,9 +208,11 @@ module Master
     def master_scan_run
         initialize_slaves do
             Thread.new do
-                # Start the master/local Instance's audit.
-                audit
-                master_finalize
+                runtime.activate do
+                    # Start the master/local Instance's audit.
+                    audit
+                    master_finalize
+                end
             end
         end
     end

@@ -18,7 +18,7 @@ describe Arachni::Element::Header do
     end
 
     after :each do
-        @framework.reset
+        @framework.clean_up
         reset_options
     end
 

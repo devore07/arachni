@@ -3,7 +3,7 @@ require 'spec_helper'
 describe Arachni::Platform::Manager do
 
     before(:each) { Arachni::Options.reset }
-    after(:each) { described_class.reset }
+    after(:each) { described_class.clear }
 
     let(:platforms) { described_class.new }
     let(:http) { Arachni::HTTP::Client }
@@ -37,21 +37,9 @@ describe Arachni::Platform::Manager do
     end
 
     describe '.set' do
-        it 'set the global platform fingerprints' do
+        it 'sets the current runtime platform fingerprints' do
             described_class.set( 'http://test/' => [:unix] )
             expect(described_class['http://test/']).to include :unix
-        end
-    end
-
-    describe '.reset' do
-        it 'clears the global platform fingerprints' do
-            described_class.set( 'http://test/' => [:unix] )
-            described_class.reset
-            expect(described_class).to be_empty
-        end
-
-        it 'returns self' do
-            expect(described_class.reset).to eq(described_class)
         end
     end
 

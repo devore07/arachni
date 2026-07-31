@@ -120,14 +120,13 @@ class Instance
         @token   = token
 
         @options.snapshot.save_path ||= @options.paths.snapshots
+        @options.datastore.token = token
 
-        @framework      = Server::Framework.new( Options.instance )
+        @framework      = Server::Framework.new( Options.copy( @options ) )
         @active_options = Server::ActiveOptions.new( @framework )
 
         @server = Base.new( @options, token )
         @server.logger.level = @options.datastore.log_level if @options.datastore.log_level
-
-        @options.datastore.token = token
 
         if @options.output.reroute_to_logfile
             reroute_to_file "#{@options.paths.logs}/Instance - #{Process.pid}" <<
@@ -692,14 +691,16 @@ class Instance
     # For testing.
     # @private
     def cookies
-        Arachni::HTTP::Client.cookies.map(&:to_rpc_data)
+        @framework.http.cookies.map(&:to_rpc_data)
     end
 
     # For testing.
     # @private
     def clear_cookies
-        Arachni::Options.reset
-        Arachni::HTTP::Client.cookie_jar.clear
+        @framework.runtime.activate do
+            @framework.options.reset
+            @framework.http.cookie_jar.clear
+        end
         true
     end
 
@@ -710,7 +711,7 @@ class Instance
     end
 
     def browser_cluster
-        @framework.instance_eval { @browser_cluster }
+        @framework.runtime.browser_cluster
     end
 
     def progress_handler( options = {}, &block )
@@ -793,9 +794,10 @@ class Instance
             options       = instance_info.dup
 
             options[:port]      = Utilities.available_port
-            instance_info[:url] = "#{Options.rpc.server_address}:#{options[:port]}"
+            instance_info[:url] =
+                "#{@framework.options.rpc.server_address}:#{options[:port]}"
 
-            pid = Processes::Manager.spawn( :instance, options )
+            pid = @framework.runtime.processes.spawn( :instance, options )
             @consumed_pids << pid
 
             Client::Instance.when_ready( instance_info[:url], instance_info[:token] ) do

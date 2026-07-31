@@ -1,7 +1,7 @@
 require 'spec_helper'
 
 describe Arachni::Component::Manager do
-    before( :all ) do
+    before( :each ) do
         @opts = Arachni::Options.instance
         @lib = @opts.paths.plugins
         @namespace = Arachni::Plugins
@@ -418,7 +418,7 @@ describe Arachni::Component::Manager do
             expect(@components.loaded).to be_empty
 
             sym = klass.name.split( ':' ).last.to_sym
-            expect(@components.namespace.constants.include?( sym )).to be_falsey
+            expect(@components.namespace.constants.include?( sym )).to be_truthy
         end
         it 'unloads a component' do
             expect(@components.loaded).to be_empty
@@ -434,7 +434,7 @@ describe Arachni::Component::Manager do
             expect(@components.loaded).to be_empty
 
             sym = klass.name.split( ':' ).last.to_sym
-            expect(@components.namespace.constants.include?( sym )).to be_falsey
+            expect(@components.namespace.constants.include?( sym )).to be_truthy
         end
     end
 
@@ -482,7 +482,7 @@ describe Arachni::Component::Manager do
 
             @components.clear
             symbols.each do |sym|
-                expect(@components.namespace.constants.include?( sym )).to be_falsey
+                expect(@components.namespace.constants.include?( sym )).to be_truthy
             end
             expect(@components.loaded).to be_empty
         end

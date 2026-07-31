@@ -23,12 +23,6 @@ module Analyzable
 # @author Tasos "Zapotek" Laskos <tasos.laskos@arachni-scanner.com>
 module Differential
 
-    class <<self
-        def reset
-            # In case we want to reset state or something...
-        end
-    end
-
     DIFFERENTIAL_OPTIONS =  {
         format:         [Arachni::Element::Capabilities::Mutable::Format::STRAIGHT],
 

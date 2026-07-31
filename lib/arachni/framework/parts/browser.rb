@@ -26,11 +26,12 @@ module Browser
         # Initialization may take a while so since we lazy load this make sure
         # that only one thread gets to this code at a time.
         synchronize do
-            if !@browser_cluster
+            if !runtime.browser_cluster
                 state.set_status_message :browser_cluster_startup
             end
 
-            @browser_cluster ||= BrowserCluster.new(
+            runtime.browser_cluster ||= BrowserCluster.new(
+                runtime: runtime,
                 on_pop: proc do
                     next if !pause?
 
@@ -40,7 +41,7 @@ module Browser
             )
             state.clear_status_messages
 
-            @browser_cluster
+            runtime.browser_cluster
         end
     end
 
@@ -51,12 +52,12 @@ module Browser
     end
 
     def wait_for_browser_cluster?
-        @browser_cluster && !browser_cluster.done?
+        runtime.browser_cluster && !browser_cluster.done?
     end
 
     # @private
     def browser_cluster_job_skip_states
-        return if !@browser_cluster
+        return if !runtime.browser_cluster
         browser_cluster.skip_states( browser_job.id )
     end
 
@@ -68,12 +69,13 @@ module Browser
     private
 
     def shutdown_browser_cluster
-        return if !@browser_cluster
+        cluster = runtime.browser_cluster
+        return if !cluster
 
-        browser_cluster.shutdown
+        cluster.shutdown
 
-        @browser_cluster = nil
-        @browser_job     = nil
+        runtime.browser_cluster = nil
+        @browser_job            = nil
     end
 
     def browser_job_update_skip_states( states )

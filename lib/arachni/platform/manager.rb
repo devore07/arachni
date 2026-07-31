@@ -178,7 +178,7 @@ class Manager
     PLATFORM_CACHE_SIZE = 500
 
     def self.synchronize( &block )
-        @mutex.synchronize( &block )
+        store[:mutex].synchronize( &block )
     end
 
     def self.find_type( platform )
@@ -208,37 +208,26 @@ class Manager
         (valid & platforms).to_a == platforms
     end
 
-    # Sets global platforms fingerprints
+    # Sets the current runtime's platform fingerprints.
     # @private
     def self.set( platforms )
-        @platforms = Support::Cache::LeastRecentlyPushed.new( PLATFORM_CACHE_SIZE )
-        platforms.each { |k, v| @platforms[k] = v }
-        @platforms
+        fingerprints = Support::Cache::LeastRecentlyPushed.new( PLATFORM_CACHE_SIZE )
+        platforms.each { |k, v| fingerprints[k] = v }
+        store[:fingerprints] = fingerprints
     end
 
-    # Clears global platforms DB.
+    # Clears the current runtime's platform fingerprints.
     def self.clear
-        @platforms.clear
-    end
-
-    # Empties the global platform fingerprints.
-    def self.reset
-        set Hash.new
-        @manager.clear if @manager
-        @manager = nil
-
-        @mutex  = Monitor.new
-
+        store[:fingerprints].clear
+        store[:default] = nil
         self
     end
-    reset
 
     def self.fingerprinters
-        @manager ||=
+        store[:fingerprinters] ||=
             Component::Manager.new( Options.paths.fingerprinters,
                                     Platform::Fingerprinters )
     end
-    fingerprinters.load_all
 
     # @param    [HTTP::Response, Page]  resource
     #
@@ -286,11 +275,11 @@ class Manager
         # with the same object over and over, create an identical one for all
         # URLs and return that always.
         if !Options.fingerprint?
-            return @default ||= new_from_options
+            return store[:default] ||= new_from_options
         end
 
         return new_from_options if !(key = make_key( uri ))
-        synchronize { @platforms.fetch(key) { new_from_options } }
+        synchronize { store[:fingerprints].fetch(key) { new_from_options } }
     end
 
     # Sets platform manager for the given `uri`.
@@ -309,7 +298,7 @@ class Manager
         end
 
         synchronize do
-            @platforms[key] =
+            store[:fingerprints][key] =
                 platforms.is_a?( self ) ?
                     platforms :
                     new_from_options( platforms )
@@ -317,12 +306,12 @@ class Manager
     end
 
     def self.size
-        @platforms.size
+        store[:fingerprints].size
     end
 
     # @param    [String, URI]   uri
     def self.include?( uri )
-        @platforms.include?( make_key( uri ) )
+        store[:fingerprints].include?( make_key( uri ) )
     end
 
     # Updates the `platforms` for the given `uri`.
@@ -344,7 +333,7 @@ class Manager
     # @return   [Boolean]
     #   `true` if there are no platforms fingerprints, `false` otherwise.
     def self.empty?
-        @platforms.empty?
+        store[:fingerprints].empty?
     end
 
     # @return   [Boolean]
@@ -360,6 +349,25 @@ class Manager
 
     def self.new_from_options( platforms = [] )
         new( platforms | Options.platforms )
+    end
+
+    def self.store
+        runtime = Runtime.current if defined?( Runtime )
+        if runtime
+            return runtime.platform_store ||= new_store
+        end
+
+        @store ||= new_store
+    end
+
+    def self.new_store
+        {
+            fingerprints:
+                Support::Cache::LeastRecentlyPushed.new( PLATFORM_CACHE_SIZE ),
+            fingerprinters: nil,
+            default:        nil,
+            mutex:          Monitor.new
+        }
     end
 
     # @param    [Array<String, Symbol>] platforms

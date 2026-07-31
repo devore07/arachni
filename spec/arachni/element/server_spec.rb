@@ -29,7 +29,6 @@ describe Arachni::Element::Server do
 
     after :each do
         @framework.clean_up
-        @framework.reset
         reset_options
     end
 

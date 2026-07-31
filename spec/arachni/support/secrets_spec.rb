@@ -18,7 +18,6 @@ describe Arachni::Support::Secrets do
     after do
         Arachni::Data.clear
         Arachni::State.clear
-        Arachni::Snapshot.reset
         subject.clear
         FileUtils.rm_f @snapshot if @snapshot
         FileUtils.rm_f @error_log if @error_log

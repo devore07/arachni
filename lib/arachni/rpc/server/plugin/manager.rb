@@ -44,7 +44,7 @@ class Manager < ::Arachni::Plugin::Manager
     # Merges the plug-in results of multiple instances by delegating to
     # {Data::Plugins#merge_results}.
     def merge_results( results )
-        Data.plugins.merge_results self, results
+        @framework.runtime.data.plugins.merge_results self, results
     end
 
 end

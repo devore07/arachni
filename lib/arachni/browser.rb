@@ -154,6 +154,9 @@ class Browser
         end
 
         def asset_domains
+            runtime = Runtime.current if defined?( Runtime )
+            return runtime.browser_asset_domains if runtime
+
             @asset_domains ||= Set.new
         end
 
@@ -180,6 +183,7 @@ class Browser
     #   Window height.
     def initialize( options = {} )
         super()
+        @runtime = Runtime.current if defined?( Runtime )
         @options = options.dup
 
         @ignore_scope = options[:ignore_scope]
@@ -1090,11 +1094,15 @@ class Browser
 
         proxy_uri = URI( @proxy.url )
 
-        dir = "#{Options.paths.tmpdir}/Arachni_Chrome_#{self.object_id}/"
-        FileUtils.rm_rf dir
-        FileUtils.mkdir dir
-        at_exit do
-            FileUtils.rm_rf dir
+        @profile_directory =
+            "#{Options.paths.tmpdir}/Arachni_Chrome_#{self.object_id}/"
+        FileUtils.rm_rf @profile_directory
+        FileUtils.mkdir @profile_directory
+        if @runtime
+            @runtime.own_path @profile_directory
+        else
+            profile_directory = @profile_directory
+            at_exit { FileUtils.rm_rf profile_directory }
         end
 
         @selenium = Selenium::WebDriver.for(
@@ -1110,7 +1118,7 @@ class Browser
                         '--ignore-certificate-errors',
                         '--no-sandbox',
                         '--disable-plugins',
-                        "--user-data-dir=#{dir}",
+                        "--user-data-dir=#{@profile_directory}",
                         "--proxy-server=#{proxy_uri.host}:#{proxy_uri.port}",
                         "--buid=46464646",
                         "--headless"
@@ -1157,6 +1165,10 @@ class Browser
         @proxy    = nil
         @watir    = nil
         @selenium = nil
+        if @runtime && @profile_directory
+            @runtime.release_path @profile_directory
+            @profile_directory = nil
+        end
 
         print_debug '...shutdown complete.'
     end

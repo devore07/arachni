@@ -78,22 +78,24 @@ class Connection < Arachni::Reactor::Connection
                 end
 
                 Thread.new do
-                    begin
-                        @request = Arachni::HTTP::Request.new(
-                            http_opts.merge(
-                                url:     sanitize_url( @parser.request_url, headers ),
-                                method:  method,
-                                body:    @body,
-                                headers: Arachni::HTTP::Client.headers.to_h.merge( headers )
+                    @parent.activate do
+                        begin
+                            @request = Arachni::HTTP::Request.new(
+                                http_opts.merge(
+                                    url:     sanitize_url( @parser.request_url, headers ),
+                                    method:  method,
+                                    body:    @body,
+                                    headers: Arachni::HTTP::Client.headers.to_h.merge( headers )
+                                )
                             )
-                        )
 
-                        handle_request( @request )
-                    rescue => e
-                        close e
-                    ensure
-                        @parent.return_request_token( token )
-                        print_debug_level_3 "Returned request token ##{token}."
+                            handle_request( @request )
+                        rescue => e
+                            close e
+                        ensure
+                            @parent.return_request_token( token )
+                            print_debug_level_3 "Returned request token ##{token}."
+                        end
                     end
                 end
             end

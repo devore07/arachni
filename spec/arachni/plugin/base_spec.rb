@@ -12,7 +12,7 @@ describe Arachni::Plugin::Base do
     end
 
     after( :each ) do
-        @framework.reset
+        @framework.clean_up
         Arachni::Options.reset
     end
 

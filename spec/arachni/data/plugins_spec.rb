@@ -13,7 +13,7 @@ describe Arachni::Data::Plugins do
     end
     after(:each) do
         FileUtils.rm_rf @dump_directory if @dump_directory
-        @framework.reset
+        @framework.clean_up
     end
 
     describe '#statistics' do

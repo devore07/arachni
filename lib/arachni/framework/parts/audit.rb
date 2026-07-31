@@ -52,8 +52,8 @@ module Audit
 
         @current_url = ''
 
-        reset_session
-        reset_trainer
+        initialize_session
+        initialize_trainer
     end
 
     # @note Will update the {HTTP::Client#cookie_jar} with {Page#cookie_jar}.
@@ -68,6 +68,7 @@ module Audit
     # @param    [Page]    page
     #   Runs loaded checks against `page`
     def audit_page( page )
+        return runtime.activate { audit_page page } if Runtime.current != runtime
         return if !page
 
         if page.scope.out?

@@ -102,28 +102,28 @@ describe Arachni::BrowserCluster do
         end
     end
 
-    describe '.statistics' do
+    describe '#statistics' do
         it 'includes :queued_job_count' do
             @cluster = described_class.new
 
-            current = described_class.statistics[:queued_job_count]
+            current = @cluster.statistics[:queued_job_count]
             @cluster.with_browser{}
             @cluster.with_browser{}
             @cluster.with_browser{}
 
-            expect(described_class.statistics[:queued_job_count] - current).to eq 3
+            expect(@cluster.statistics[:queued_job_count] - current).to eq 3
         end
 
         it 'includes :completed_job_count' do
             @cluster = described_class.new
 
-            current = described_class.statistics[:completed_job_count]
+            current = @cluster.statistics[:completed_job_count]
             @cluster.with_browser{}
             @cluster.with_browser{}
             @cluster.with_browser{}
             @cluster.wait
 
-            expect(described_class.statistics[:completed_job_count] - current).to eq 3
+            expect(@cluster.statistics[:completed_job_count] - current).to eq 3
         end
     end
 
@@ -577,24 +577,24 @@ describe Arachni::BrowserCluster do
             q.pop
         end
 
-        it 'increments the .completed_job_count' do
-            pre = described_class.completed_job_count
-
+        it 'increments the #completed_job_count' do
             @cluster = described_class.new
+            pre = @cluster.completed_job_count
+
             @cluster.queue( job ){}
             @cluster.wait
 
-            expect(described_class.completed_job_count).to be > pre
+            expect(@cluster.completed_job_count).to be > pre
         end
 
-        it 'adds the job time to the .total_job_time' do
-            pre = described_class.total_job_time
-
+        it 'adds the job time to the #total_job_time' do
             @cluster = described_class.new
+            pre = @cluster.total_job_time
+
             @cluster.queue( job ){}
             @cluster.wait
 
-            expect(described_class.total_job_time).to be > pre
+            expect(@cluster.total_job_time).to be > pre
         end
     end
 

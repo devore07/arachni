@@ -11,7 +11,7 @@ describe Arachni::Check::Base do
     end
 
     after( :each ) do
-        @framework.reset
+        @framework.clean_up
         Arachni::Options.reset
         described_class.clear_info_cache
     end

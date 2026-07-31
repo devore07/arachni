@@ -13,7 +13,6 @@ describe Arachni::Browser do
 
     after( :each ) do
         Arachni::Options.reset
-        Arachni::Framework.reset
         @browser.shutdown if @browser
         described_class.asset_domains.clear
         clear_hit_count

@@ -1,21 +1,24 @@
 require 'spec_helper'
 
 describe Arachni::Reporter::Manager do
-    before( :all ) do
+    before( :each ) do
         Arachni::Options.paths.reporters = fixtures_path + 'reporters/manager_spec/'
 
         @reporters = described_class.new
     end
 
-    after(:all) { @reporters.clear }
-    after(:each) { File.delete( 'foo' ) rescue nil }
+    after(:each) do
+        @reporters.clear
+        File.delete( output ) rescue nil
+    end
+    let(:output) { File.join( Dir.tmpdir, 'foo' ) }
     let(:report) { Factory[:report] }
 
     describe '#run' do
         it 'runs a reporter by name' do
             @reporters.run( 'foo', report )
 
-            expect(File.exist?( 'foo' )).to be_truthy
+            expect(File.exist?( output )).to be_truthy
         end
 
         context 'when options are given' do
@@ -51,13 +54,6 @@ describe Arachni::Reporter::Manager do
                     end
                 end
             end
-        end
-    end
-
-    describe '#reset' do
-        it "delegates to #{described_class}.reset" do
-            allow(described_class).to receive(:reset) { :stuff }
-            expect(@reporters.reset).to eq(:stuff)
         end
     end
 

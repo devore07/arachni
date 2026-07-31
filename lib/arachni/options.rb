@@ -10,6 +10,7 @@ require 'yaml'
 require 'singleton'
 
 require_relative 'error'
+require_relative 'support/safe_data'
 require_relative 'support/safe_yaml'
 require_relative 'support/secrets'
 require_relative 'trusted_local'
@@ -54,6 +55,15 @@ class Options
     end
 
     class <<self
+        alias :global_instance :instance
+
+        def instance
+            if defined?( Arachni::Runtime ) && Arachni::Runtime.current
+                return Arachni::Runtime.current.options
+            end
+
+            global_instance
+        end
 
         def method_missing( sym, *args, &block )
             if instance.respond_to?( sym )
@@ -82,13 +92,17 @@ class Options
         def register_group( group )
             name = Utilities.caller_name
 
-            # Prepare an attribute reader for this group...
             attr_reader name
 
-            # ... and initialize it.
-            instance_variable_set "@#{name}".to_sym, group.new
-
             group_classes[name.to_sym] = group
+        end
+
+        # @return [Options]
+        #   An isolated copy of `source`.
+        def copy( source = instance )
+            data = source.to_h.merge( paths: source.paths.to_h )
+            data = Support::SafeData.load Support::SafeData.dump( data )
+            allocate.reset.update data
         end
     end
 

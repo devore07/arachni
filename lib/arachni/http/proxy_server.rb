@@ -39,6 +39,7 @@ class ProxyServer
     #   Block to be called to handle each request as it arrives -- will be
     #   passed the request and response.
     def initialize( options = {} )
+        @runtime = Runtime.current if defined?( Runtime )
         @reactor = Arachni::Reactor.new(
             # Higher than the defaults to keep object allocations down.
             select_timeout:    0.1,
@@ -53,6 +54,11 @@ class ProxyServer
         @options[:port]        ||= Utilities.available_port
 
         @concurrency_control_tokens = @reactor.create_queue
+    end
+
+    def activate( &block )
+        return @runtime.activate( &block ) if @runtime
+        block.call
     end
 
     # Starts the server without blocking, it'll only block until the server is

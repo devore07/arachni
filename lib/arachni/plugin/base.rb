@@ -98,7 +98,7 @@ class Base < Component::Base
     # Aborts the {#framework}.
     def framework_abort
         Thread.new do
-            framework.abort
+            framework.runtime.activate { framework.abort }
         end
     end
 

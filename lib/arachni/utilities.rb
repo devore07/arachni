@@ -31,6 +31,9 @@ module Utilities
 
     # @return   [String]    random HEX (SHA2) string
     def random_seed
+        runtime = Runtime.current if defined?( Runtime )
+        return runtime.random_seed if runtime
+
         @@random_seed ||= generate_token
     end
 
@@ -452,20 +455,6 @@ module Utilities
         cnt = 0
         regexps.each { |filter| cnt += 1 if str =~ filter }
         cnt == regexps.size
-    end
-
-    def remove_constants( mod, skip = [] )
-        return if skip.include?( mod )
-        return if !(mod.is_a?( Class ) || mod.is_a?( Module )) ||
-            !mod.to_s.start_with?( 'Arachni' )
-
-        parent = Object
-        mod.to_s.split( '::' )[0..-2].each do |ancestor|
-            parent = parent.const_get( ancestor.to_sym )
-        end
-
-        mod.constants.each { |m| mod.send( :remove_const, m ) }
-        nil
     end
 
     extend self

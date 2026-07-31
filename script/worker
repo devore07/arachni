@@ -307,6 +307,36 @@ action_main() {
                 spec/arachni/state
             bundle exec rspec spec/arachni/option_groups/paths_spec.rb:111
             ;;
+        a5-check)
+            bundle exec rspec \
+                spec/arachni/runtime_spec.rb \
+                spec/arachni/runtime_concurrency_spec.rb \
+                spec/arachni/options_spec.rb \
+                spec/arachni/data \
+                spec/arachni/state \
+                --fail-fast
+            bundle exec rspec \
+                spec/arachni/framework_spec.rb:8:17:29:37:43:49:58:70:131:173:177:182:195 \
+                --fail-fast
+            bundle exec rspec \
+                spec/arachni/http/client_spec.rb:27:81:195:272:320:350:355:364:372:391:411 \
+                spec/arachni/http/request_spec.rb:946:951:959:995:999 \
+                spec/arachni/session_spec.rb:41:46:58:65:73:90:141:163:271:279:338:344:351:390:398:404:410:421:426:438:447:455:466:472:537 \
+                --fail-fast
+            bundle exec rspec \
+                spec/arachni/processes/manager_spec.rb \
+                spec/arachni/check/auditor_spec.rb:115:123 \
+                spec/arachni/element/capabilities/analyzable/timeout_spec.rb:158 \
+                --fail-fast
+            bundle exec rspec \
+                spec/arachni/component/manager_spec.rb \
+                spec/arachni/check/manager_spec.rb \
+                spec/arachni/plugin/manager_spec.rb \
+                spec/arachni/reporter/manager_spec.rb \
+                spec/arachni/platform/manager_spec.rb \
+                spec/arachni/snapshot_spec.rb \
+                --fail-fast
+            ;;
         secrets-check)
             bundle exec rspec \
                 spec/arachni/support/secrets_spec.rb \
@@ -454,6 +484,8 @@ Commands:
            Verify default denial and trusted-local opt-in for legacy paths.
   a4-check
            Verify process, persistence, configuration, and secret safety.
+  a5-check
+           Verify per-scan runtime, framework, HTTP, and session isolation.
   secrets-check
            Verify secret references and redaction adapters.
   legacy-converter-check
@@ -488,7 +520,7 @@ case "${1:-}" in
     audit|sbom)
         run_worker "$1" "$RUNTIME_SECONDS" 0
         ;;
-    help|version|fixture|check|dependencies|unsafe-check|a4-check|secrets-check|legacy-converter-check|evidence-check|characterize|characterization-mutations)
+    help|version|fixture|check|dependencies|unsafe-check|a4-check|a5-check|secrets-check|legacy-converter-check|evidence-check|characterize|characterization-mutations)
         run_worker "$1"
         ;;
     smoke)

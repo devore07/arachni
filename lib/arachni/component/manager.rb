@@ -180,7 +180,8 @@ class Manager < Hash
 
         options     = {}
         errors      = {}
-        info[:options].each do |option|
+        info[:options].each do |source|
+            option = source.dup
             option.value = user_opts[option.name]
 
             if option.missing_value?
@@ -304,16 +305,7 @@ class Manager < Hash
     # @param    [String, Symbol]    name
     #   Component name.
     def delete( name )
-        name = name.to_s
-        begin
-            @namespace.send(
-                :remove_const,
-                fetch( name ).to_s.split( ':' ).last.to_sym
-            )
-        rescue
-        end
-
-        super( name )
+        super name.to_s
     end
     alias :unload :delete
 
@@ -398,6 +390,14 @@ class Manager < Hash
     end
 
     def load_from_path( path )
+        classes.each do |constant|
+            component = get_obj constant
+            if component.respond_to?( :shortname ) &&
+                component.shortname.to_s == path_to_name( path )
+                return component
+            end
+        end
+
         pre = classes
         ::Kernel::load( path )
         post = classes

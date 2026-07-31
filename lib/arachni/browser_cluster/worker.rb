@@ -225,13 +225,15 @@ class Worker < Arachni::Browser
 
     def start
         @consumer ||= Thread.new do
-            while !@shutdown
-                run_job master.pop
-            end
+            master.activate do
+                while !@shutdown
+                    run_job master.pop
+                end
 
-            print_debug 'Got shutdown signal...'
-            @done_signal << nil
-            print_debug '...and acknowledged it.'
+                print_debug 'Got shutdown signal...'
+                @done_signal << nil
+                print_debug '...and acknowledged it.'
+            end
         end
     end
 

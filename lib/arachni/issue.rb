@@ -131,8 +131,6 @@ class Issue
     # @return   [Issue,nil]
     #   Fresh {Issue} if the issue still exists, `nil` otherwise.
     def recheck( framework = nil )
-        original_options = Options.to_h
-
         new_issue = nil
         checker = proc do |f|
             if active?
@@ -152,19 +150,16 @@ class Issue
 
             f.run
 
-            new_issue = Data.issues[digest]
+            new_issue = f.runtime.data.issues[digest]
         end
 
         if framework
-            checker.call framework
+            framework.runtime.activate { checker.call framework }
         else
             Framework.new( &checker )
         end
 
         new_issue
-    ensure
-        Options.reset
-        Options.set original_options
     end
 
     # @return   [HTTP::Response]
