@@ -248,6 +248,13 @@ existing infrastructure.
 Depending on the level of control you require over the process, you can either
 choose the REST service or the custom RPC protocol.
 
+> **Revamp safety boundary:** Local control planes are disabled by default.
+> REST accepts only a literal loopback bind address and requires both HTTP
+> authentication values. REST-backed and custom RPC/distributed execution also
+> require `ARACHNI_TRUSTED_LOCAL_UNSAFE=1` inside the contained worker after
+> local review; multi-host execution is not supported by this modernization
+> window.
+
 Both approaches allow you to:
 
 - Remotely monitor and manage scans.

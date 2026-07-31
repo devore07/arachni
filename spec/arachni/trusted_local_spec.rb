@@ -1,4 +1,6 @@
 require 'spec_helper'
+require "#{Arachni::Options.paths.lib}/rpc/client/base"
+require "#{Arachni::Options.paths.lib}/rpc/server/base"
 
 describe Arachni::TrustedLocal do
     before do
@@ -58,5 +60,17 @@ describe Arachni::TrustedLocal do
         expect(
             @framework.plugins.load( %w(exec script login_script) )
         ).to eq(%w(exec script login_script))
+    end
+
+    it 'keeps legacy RPC clients and servers disabled by default' do
+        expect {
+            Arachni::RPC::Client::Base.new(
+                Arachni::Options.instance, '127.0.0.1:7331'
+            )
+        }.to raise_error described_class::Error, /Legacy RPC.*disabled by default/
+
+        expect {
+            Arachni::RPC::Server::Base.new Arachni::Options.instance
+        }.to raise_error described_class::Error, /Legacy RPC.*disabled by default/
     end
 end

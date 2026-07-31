@@ -26,7 +26,7 @@ class OptionParser < UI::CLI::OptionParser
 
         separator 'Server'
 
-        on( '--address ADDRESS', 'Hostname or IP address to bind to.',
+        on( '--address ADDRESS', 'Literal loopback IP address to bind to.',
             "(Default: #{options.rpc.server_address})"
         ) do |address|
             options.rpc.server_address = address
@@ -69,13 +69,13 @@ class OptionParser < UI::CLI::OptionParser
         separator 'Authentication'
 
         on( '--authentication-username USERNAME',
-            'Username to use for HTTP authentication.'
+            'Required username for HTTP authentication.'
         ) do |username|
             @username = username
         end
 
         on( '--authentication-password PASSWORD',
-            'Password to use for HTTP authentication.'
+            'Required password for HTTP authentication.'
         ) do |password|
             @password = password
         end

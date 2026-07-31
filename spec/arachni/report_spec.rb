@@ -188,7 +188,7 @@ describe Arachni::Report do
         end
         it 'returns the start finish of the scan' do
             expect(report.finish_datetime.to_s).to eq(
-                Factory[:report_data][:finish_datetime].to_s
+                report_data[:finish_datetime].to_s
             )
         end
         context 'when no start datetime info has been provided' do

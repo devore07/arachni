@@ -9,6 +9,7 @@
 require 'ostruct'
 require 'arachni/rpc'
 require_relative '../serializer'
+require_relative '../../trusted_local'
 
 module Arachni
 module RPC
@@ -32,6 +33,8 @@ class Base < Server
     # @param    [String]    token
     #   Optional authentication token.
     def initialize( options, token = nil )
+        TrustedLocal.require! 'Legacy RPC/distributed execution'
+
         if options.is_a?( Hash )
             original_options = options
             options     = OpenStruct.new

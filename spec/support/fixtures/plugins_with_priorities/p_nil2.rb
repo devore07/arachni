@@ -10,7 +10,9 @@ class Arachni::Plugins::PNIL2 < Arachni::Plugin::Base
     def self.info
         {
             name:     'PNIL2',
+            description: 'Priority fixture.',
             author:   'Tasos "Zapotek" Laskos <tasos.laskos@arachni-scanner.com>',
+            version:  '0.1',
         }
     end
 end

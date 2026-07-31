@@ -343,6 +343,8 @@ action_main() {
                 spec/arachni/report/artifact_spec.rb \
                 spec/arachni/reporter/base_spec.rb \
                 spec/arachni/reporter/adapter_spec.rb \
+                spec/arachni/component/manager_spec.rb \
+                spec/arachni/trusted_local_spec.rb \
                 spec/arachni/policy_spec.rb \
                 spec/arachni/options_spec.rb \
                 spec/arachni/issue_spec.rb \
@@ -351,6 +353,38 @@ action_main() {
                 spec/arachni/option_groups/browser_cluster_spec.rb \
                 spec/arachni/browser/observation_spec.rb \
                 --fail-fast
+            bundle exec rspec \
+                spec/arachni/rest/server_spec.rb \
+                --example 'rejects unauthenticated requests with a safe JSON error' \
+                --example 'rejects non-loopback or unauthenticated server configuration' \
+                --example 'rejects oversized and invalid JSON before starting a scan' \
+                --example 'rejects unknown options without internals' \
+                --example 'hides exceptions and secrets from scan-start failures' \
+                --fail-fast
+            bundle exec ruby -Ilib -r./lib/arachni -e '
+                managers = [
+                    Arachni::Component::Manager.new(
+                        Arachni::Options.paths.checks, Arachni::Checks
+                    ),
+                    Arachni::Component::Manager.new(
+                        Arachni::Options.paths.plugins, Arachni::Plugins
+                    ),
+                    Arachni::Reporter::Manager.new,
+                    Arachni::Component::Manager.new(
+                        Arachni::Options.paths.path_extractors,
+                        Arachni::Parser::Extractors
+                    ),
+                    Arachni::Component::Manager.new(
+                        Arachni::Options.paths.fingerprinters,
+                        Arachni::Platform::Fingerprinters
+                    )
+                ]
+                managers.each do |manager|
+                    manager.load_all
+                    raise "component count mismatch" if manager.size != manager.available.size
+                end
+                puts "bundled-components:ok managers=#{managers.size}"
+            '
             bundle exec ruby -Ilib -r./lib/arachni -e '
                 options = Selenium::WebDriver::Chrome::Options.new
                 options.binary = "/bin/true"
@@ -408,7 +442,7 @@ action_main() {
                 --fail-fast
             ;;
         secrets-check)
-            bundle exec rspec \
+            ARACHNI_TRUSTED_LOCAL_UNSAFE=1 bundle exec rspec \
                 spec/arachni/support/secrets_spec.rb \
                 spec/arachni/option_groups/http_spec.rb \
                 spec/arachni/option_groups/rpc_spec.rb \
@@ -416,7 +450,8 @@ action_main() {
                 spec/arachni/framework/parts/report_spec.rb \
                 spec/arachni/rpc/server/base_spec.rb \
                 --fail-fast
-            bundle exec rspec spec/arachni/rpc/server/output_spec.rb --fail-fast
+            ARACHNI_TRUSTED_LOCAL_UNSAFE=1 bundle exec rspec \
+                spec/arachni/rpc/server/output_spec.rb --fail-fast
 
             (
                 cd "$scan_dir"
@@ -428,9 +463,10 @@ action_main() {
             # ponytail: select changed REST adapters until the A3-baseline
             # compression and RPC TLS regressions are repaired.
             bundle exec rspec \
-                spec/arachni/rest/server_spec.rb:64 \
-                spec/arachni/rest/server_spec.rb:77 \
-                spec/arachni/rest/server_spec.rb:180 \
+                spec/arachni/rest/server_spec.rb \
+                --example 'rejects unauthenticated requests with a safe JSON error' \
+                --example 'requires both configured credentials' \
+                --example 'creates a scan' \
                 --fail-fast
             ;;
         legacy-converter-check)

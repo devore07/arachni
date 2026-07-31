@@ -360,6 +360,55 @@ describe Arachni::Component::Manager do
                 end
             end
         end
+
+        it 'does not execute component code outside the bundled allowlist' do
+            previous = ENV.delete Arachni::TrustedLocal::ENV_KEY
+
+            Dir.mktmpdir do |directory|
+                path = File.join( directory, 'unreviewed.rb' )
+                IO.write path, "raise 'unreviewed component executed'\n"
+                manager = described_class.new( "#{directory}/", Module.new )
+
+                expect {
+                    manager[:unreviewed]
+                }.to raise_error Arachni::TrustedLocal::Error,
+                                 /outside the bundled allowlist/
+            end
+        ensure
+            ENV[Arachni::TrustedLocal::ENV_KEY] = previous if previous
+        end
+
+        it 'rejects incompatible component metadata after reviewed opt-in' do
+            previous = ENV[Arachni::TrustedLocal::ENV_KEY]
+            ENV[Arachni::TrustedLocal::ENV_KEY] = '1'
+            namespace_name = :IncompatibleComponentMetadataSpec
+            namespace = Arachni.const_set( namespace_name, Module.new )
+
+            Dir.mktmpdir do |directory|
+                path = File.join( directory, 'incompatible.rb' )
+                IO.write path, <<~RUBY
+                    class Arachni::#{namespace_name}::Incompatible
+                        def self.info
+                            {}
+                        end
+                    end
+                RUBY
+
+                manager = described_class.new( "#{directory}/", namespace )
+                expect {
+                    manager[:incompatible]
+                }.to raise_error Arachni::Component::Error,
+                                 /incompatible metadata/
+            end
+        ensure
+            Arachni.send( :remove_const, namespace_name ) \
+                if defined?( namespace_name ) && Arachni.const_defined?( namespace_name, false )
+            if previous
+                ENV[Arachni::TrustedLocal::ENV_KEY] = previous
+            else
+                ENV.delete Arachni::TrustedLocal::ENV_KEY
+            end
+        end
     end
 
     describe '#include?' do

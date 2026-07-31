@@ -20,15 +20,11 @@ module InstanceHelpers
 
     def scan_for( id )
         @@instances[id].service
-    rescue => e
+    rescue
         instances.delete( id ).close
         session.delete id
 
-        halt 500,
-             safe_json(
-                 error:     "#{e.class}: #{e}",
-                 backtrace: e.backtrace
-             )
+        halt 500, safe_json( error: 'Scan is unavailable.' )
     end
 
     def exists?( id )
