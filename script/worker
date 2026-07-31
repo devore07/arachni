@@ -346,6 +346,10 @@ action_main() {
             bundle exec rspec \
                 spec/arachni/http/client_spec.rb:194:240:1294 \
                 --fail-fast
+            bundle exec rspec \
+                spec/arachni/element/link_spec.rb \
+                --example 'marks mutated submissions' \
+                --fail-fast
             ;;
         secrets-check)
             bundle exec rspec \

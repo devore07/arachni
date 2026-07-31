@@ -99,6 +99,13 @@ shared_examples_for 'submittable' do
             run
             expect(response.request.raw_parameters).to eq([submittable.inputs.keys.first])
         end
+
+        it 'marks mutated submissions for scan-policy enforcement',
+           if: !described_class.ancestors.include?( Arachni::Element::DOM ) do
+
+            allow(submittable).to receive(:mutation?) { true }
+            expect(submittable.submit.policy_mutation).to be true
+        end
     end
 
     describe '#id' do

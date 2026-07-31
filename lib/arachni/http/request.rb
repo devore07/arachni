@@ -120,6 +120,10 @@ class Request < Message
     #   Target-admission source.
     attr_accessor :policy_source
 
+    # @return   [Boolean]
+    #   Whether this request carries an audit mutation.
+    attr_accessor :policy_mutation
+
     # @private
     attr_accessor :response_body_buffer
 
@@ -149,6 +153,7 @@ class Request < Message
 
         @runtime          = Runtime.current if defined?( Runtime )
         @policy_source    ||= :http
+        @policy_mutation  = false if @policy_mutation.nil?
         @train           = false if @train.nil?
         @fingerprint     = true  if @fingerprint.nil?
         @update_cookies  = false if @update_cookies.nil?
@@ -746,10 +751,7 @@ class Request < Message
         @on_headers    = []
 
         instance_variables.inject( {} ) do |h, iv|
-            next h if %i[
-                @scope @runtime @policy_decision @policy_decision_url
-                @resolution_list
-            ].
+            next h if %i[@scope @runtime @policy_decision @resolution_list].
                 include?( iv )
             h[iv.to_s.gsub('@','')] = instance_variable_get( iv )
             h
@@ -888,14 +890,14 @@ class Request < Message
     end
 
     def authorize_target!
-        return if @policy_decision_url == url
         return if !policy
 
-        @policy_decision = policy.authorize!(
+        @policy_decision = policy.authorize_request!(
             url,
-            source: policy_source || :http
+            method:   method,
+            mutation: !!policy_mutation,
+            source:   policy_source || :http
         )
-        @policy_decision_url = url.dup.freeze
         remove_instance_variable :@resolution_list \
             if defined?( @resolution_list )
     end

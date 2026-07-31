@@ -16,6 +16,8 @@ module Arachni
 class Policy
 
     MAX_DECISIONS = 10_000
+    READ_METHODS = %i[get head options].freeze
+    SAFE_ACTIVE_METHODS = (READ_METHODS + [:post]).freeze
 
     METADATA_RANGES = %w[
         100.100.100.200/32
@@ -85,24 +87,58 @@ class Policy
     class Unreachable < Error
     end
 
+    class Skipped < Error
+    end
+
+    class BudgetExceeded < Error
+    end
+
     attr_reader :decisions
     attr_accessor :resolver
 
-    def initialize( options, resolver: nil )
+    def initialize( options, resolver: nil, clock: nil )
         @options        = options
         @resolver       = resolver || ->( host ) { Resolv.getaddresses host }
+        @clock          = clock || -> { Process.clock_gettime Process::CLOCK_MONOTONIC }
+        @started_at     = @clock.call
         @decisions      = []
         @resolved_hosts = {}
+        @counters       = Hash.new( 0 )
         @mutex          = Mutex.new
     end
 
     def authorize!( url, source: :http, redirect_from: nil )
         decision = decide( url, source: source, redirect_from: redirect_from )
-        record decision
+        enforce record( decision )
+    end
 
-        return decision if decision.admitted?
-        raise Unreachable, decision if decision.status == :unreachable
-        raise Denied, decision
+    def authorize_request!( url, method:, mutation: false, source: :http )
+        target = decide( url, source: source )
+        return enforce record( target ) if !target.admitted?
+
+        request = @mutex.synchronize do
+            decide_request target, url, method, mutation
+        end
+        enforce record( request )
+    end
+
+    def counters
+        @mutex.synchronize { @counters.dup.freeze }
+    end
+
+    def manifest
+        mode = @options.policy.mode
+        budgets = OptionGroups::Policy::BUDGETS.keys.each_with_object({}) do |name, values|
+            values[name] = @options.policy.send name
+        end.freeze
+
+        {
+            version:         1,
+            mode:            mode,
+            methods:         methods_for( mode ).map(&:to_s).freeze,
+            budgets:         budgets,
+            sensitive_paths: @options.policy.sensitive_paths.dup.freeze
+        }.freeze
     end
 
     def decide( url, source: :http, redirect_from: nil )
@@ -183,6 +219,70 @@ class Policy
     end
 
     private
+
+    def enforce( decision )
+        return decision if decision.admitted?
+
+        error = case decision.status
+                    when :unreachable
+                        Unreachable
+                    when :skipped
+                        Skipped
+                    when :budget_exhausted
+                        BudgetExceeded
+                    else
+                        Denied
+                end
+        raise error, decision
+    end
+
+    def decide_request( target, url, method, mutation )
+        mode   = @options.policy.mode
+        method = method.to_s.downcase.to_sym
+
+        if mode == :passive
+            return copy_decision( target, :skipped, :passive_mutation ) if mutation
+            return copy_decision( target, :skipped, :passive_method ) \
+                if !READ_METHODS.include?( method )
+        elsif mode == :safe_active
+            return copy_decision( target, :skipped, :destructive_method ) \
+                if !SAFE_ACTIVE_METHODS.include?( method )
+            return copy_decision( target, :skipped, :sensitive_path ) \
+                if sensitive_path?( url )
+        end
+
+        return copy_decision( target, :budget_exhausted, :duration_budget ) \
+            if @clock.call - @started_at >= @options.policy.duration_limit
+        return copy_decision( target, :budget_exhausted, :request_budget ) \
+            if @counters[:requests] >= @options.policy.request_limit
+        return copy_decision( target, :budget_exhausted, :mutation_budget ) \
+            if mutation &&
+                @counters[:mutations] >= @options.policy.mutation_limit
+
+        @counters[:requests] += 1
+        @counters[:mutations] += 1 if mutation
+        copy_decision target, :admitted, :request_admitted
+    end
+
+    def copy_decision( original, status, reason )
+        decision(
+            status, reason, original.source, original.scheme, original.host,
+            original.port, original.addresses
+        )
+    end
+
+    def methods_for( mode )
+        return READ_METHODS if mode == :passive
+        return SAFE_ACTIVE_METHODS if mode == :safe_active
+        [:any]
+    end
+
+    def sensitive_path?( url )
+        path = ::URI::DEFAULT_PARSER.unescape( Arachni::URI( url ).path.to_s )
+        @options.policy.sensitive_paths.any? do |prefix|
+            prefix == '/' || path == prefix || path.start_with?( "#{prefix}/" )
+        end
+    end
 
     def decision( status, reason, source, scheme = nil, host = nil, port = nil,
                   addresses = [] )

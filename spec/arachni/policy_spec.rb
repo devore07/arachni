@@ -1,10 +1,10 @@
 require 'spec_helper'
 
 describe Arachni::Policy do
-    def policy_for( answers )
+    def policy_for( answers, **options )
         described_class.new(
             Arachni::Options.instance,
-            resolver: ->( host ) { answers.fetch host }
+            **{ resolver: ->( host ) { answers.fetch host } }.merge( options )
         )
     end
 
@@ -96,6 +96,90 @@ describe Arachni::Policy do
             to raise_error(Arachni::Policy::Denied) { |error|
                 expect(error.decision.reason).to eq(:dns_rebinding)
             }
+    end
+
+    it 'sends no mutations in passive mode' do
+        Arachni::Options.policy.mode = :passive
+        policy = policy_for 'example.com' => ['93.184.216.34']
+
+        expect {
+            policy.authorize_request!(
+                Arachni::Options.url, method: :get, mutation: true
+            )
+        }.to raise_error(Arachni::Policy::Skipped) { |error|
+            expect(error.decision.reason).to eq(:passive_mutation)
+        }
+        expect(policy.counters).to eq({})
+    end
+
+    it 'stops passive mutations before a transport receives them' do
+        target = TCPServer.new '0.0.0.0', 0
+        url = "http://0.0.0.0:#{target.addr[1]}/"
+        Arachni::Options.url = url
+        Arachni::Options.policy.mode = :passive
+        Arachni::Options.policy.allowed_private_ranges = ['0.0.0.0/32']
+
+        expect {
+            Arachni::HTTP::Request.new(
+                url: url, policy_mutation: true
+            ).run
+        }.to raise_error(Arachni::Policy::Skipped)
+        expect(IO.select( [target], nil, nil, 0.2 )).to be_nil
+    ensure
+        target.close if target && !target.closed?
+    end
+
+    it 'blocks destructive methods and sensitive paths in safe-active mode' do
+        Arachni::Options.policy.sensitive_paths = ['/admin/']
+        policy = policy_for 'example.com' => ['93.184.216.34']
+
+        {
+            [:delete, '/']        => :destructive_method,
+            [:get, '/admin/jobs'] => :sensitive_path
+        }.each do |(method, path), reason|
+            expect {
+                policy.authorize_request!(
+                    "http://example.com:8080#{path}", method: method
+                )
+            }.to raise_error(Arachni::Policy::Skipped) { |error|
+                expect(error.decision.reason).to eq(reason)
+            }
+        end
+    end
+
+    it 'requires invasive mode and still enforces per-scan budgets' do
+        Arachni::Options.policy.mode = :invasive
+        Arachni::Options.policy.request_limit = 1
+        policy = policy_for 'example.com' => ['93.184.216.34']
+
+        policy.authorize_request!(
+            Arachni::Options.url, method: :delete, mutation: true
+        )
+        expect(policy.manifest[:mode]).to eq(:invasive)
+        expect(policy.manifest[:methods]).to eq(['any'])
+        expect(policy.counters).to eq(requests: 1, mutations: 1)
+
+        expect {
+            policy.authorize_request!( Arachni::Options.url, method: :get )
+        }.to raise_error(Arachni::Policy::BudgetExceeded) { |error|
+            expect(error.decision.reason).to eq(:request_budget)
+        }
+    end
+
+    it 'stops requests after the total duration budget' do
+        now = 10.0
+        Arachni::Options.policy.duration_limit = 5
+        policy = policy_for(
+            { 'example.com' => ['93.184.216.34'] },
+            clock: -> { now }
+        )
+        now = 15.0
+
+        expect {
+            policy.authorize_request!( Arachni::Options.url, method: :get )
+        }.to raise_error(Arachni::Policy::BudgetExceeded) { |error|
+            expect(error.decision.reason).to eq(:duration_budget)
+        }
     end
 
     it 'aborts a redirect escape before the denied target receives a request' do
