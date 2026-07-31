@@ -1,0 +1,11 @@
+.git
+.bundle
+.env
+coverage
+Gemfile.lock
+logs
+private.pem
+snapshots
+spec/logs
+*.afr
+*.afs

@@ -1,0 +1,357 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+readonly IMAGE="${ARACHNI_WORKER_IMAGE:-arachni-worker:a1}"
+readonly WORKER_USER="10001:10001"
+readonly RUNTIME_SECONDS=90
+readonly MEMORY_BYTES=536870912
+readonly PIDS_LIMIT=128
+readonly CPU_NANOS=1000000000
+readonly TMPFS_OPTIONS="rw,noexec,nosuid,nodev,size=67108864,mode=1777"
+
+cleanup_container() {
+    local name="$1"
+    docker rm --force "$name" >/dev/null 2>&1 || true
+}
+
+container_exists() {
+    docker inspect "$1" >/dev/null 2>&1
+}
+
+docker_args() {
+    local runtime="${1:-$RUNTIME_SECONDS}"
+
+    printf '%s\0' \
+        --init \
+        --network none \
+        --hostname arachni-worker \
+        --add-host arachni-worker:0.0.0.0 \
+        --read-only \
+        --cap-drop ALL \
+        --security-opt no-new-privileges=true \
+        --cpus 1 \
+        --memory 512m \
+        --memory-swap 512m \
+        --pids-limit "$PIDS_LIMIT" \
+        --tmpfs "/tmp:$TMPFS_OPTIONS" \
+        --user "$WORKER_USER" \
+        --stop-timeout 5 \
+        --env "ARACHNI_RUNTIME_SECONDS=$runtime"
+}
+
+run_worker() {
+    local action="$1"
+    local runtime="${2:-$RUNTIME_SECONDS}"
+    local name="arachni-a1-${action//[^a-zA-Z0-9_.-]/-}-$$"
+    local -a args=()
+
+    while IFS= read -r -d '' arg; do
+        args+=("$arg")
+    done < <(docker_args "$runtime")
+
+    docker run --rm --name "$name" "${args[@]}" \
+        --env ARACHNI_CLEANUP_EVIDENCE=1 "$IMAGE" "$action"
+}
+
+wait_until_running() {
+    local name="$1"
+
+    for _ in {1..50}; do
+        [[ "$(docker inspect --format '{{.State.Running}}' "$name" 2>/dev/null)" == true ]] && return
+        sleep 0.1
+    done
+
+    echo "Worker did not start: $name" >&2
+    return 1
+}
+
+assert_equal() {
+    local actual="$1"
+    local expected="$2"
+    local label="$3"
+
+    if [[ "$actual" != "$expected" ]]; then
+        printf '%s: expected %q, got %q\n' "$label" "$expected" "$actual" >&2
+        return 1
+    fi
+}
+
+assert_removed() {
+    local name="$1"
+
+    if container_exists "$name"; then
+        echo "Container cleanup failed: $name" >&2
+        return 1
+    fi
+}
+
+smoke() {
+    local inspect_name="arachni-a1-inspect-$$"
+    local cancel_log output rc
+    local -a args=()
+
+    trap 'cleanup_container "$inspect_name"' EXIT INT TERM
+    docker image inspect "$IMAGE" >/dev/null
+
+    while IFS= read -r -d '' arg; do
+        args+=("$arg")
+    done < <(docker_args 30)
+
+    docker run --detach --name "$inspect_name" "${args[@]}" \
+        --env ARACHNI_CLEANUP_EVIDENCE=1 "$IMAGE" hold >/dev/null
+    wait_until_running "$inspect_name"
+
+    assert_equal "$(docker inspect --format '{{.Config.User}}' "$inspect_name")" \
+        "$WORKER_USER" "runtime user"
+    assert_equal "$(docker inspect --format '{{.HostConfig.NetworkMode}}' "$inspect_name")" \
+        "none" "network mode"
+    assert_equal "$(docker inspect --format '{{.HostConfig.ReadonlyRootfs}}' "$inspect_name")" \
+        "true" "read-only root filesystem"
+    assert_equal "$(docker inspect --format '{{json .HostConfig.CapDrop}}' "$inspect_name")" \
+        '["ALL"]' "dropped capabilities"
+    assert_equal "$(docker inspect --format '{{json .HostConfig.SecurityOpt}}' "$inspect_name")" \
+        '["no-new-privileges=true"]' "security options"
+    assert_equal "$(docker inspect --format '{{.HostConfig.NanoCpus}}' "$inspect_name")" \
+        "$CPU_NANOS" "CPU limit"
+    assert_equal "$(docker inspect --format '{{.HostConfig.Memory}}' "$inspect_name")" \
+        "$MEMORY_BYTES" "memory limit"
+    assert_equal "$(docker inspect --format '{{.HostConfig.MemorySwap}}' "$inspect_name")" \
+        "$MEMORY_BYTES" "swap limit"
+    assert_equal "$(docker inspect --format '{{.HostConfig.PidsLimit}}' "$inspect_name")" \
+        "$PIDS_LIMIT" "process limit"
+    assert_equal "$(docker inspect --format '{{.HostConfig.Init}}' "$inspect_name")" \
+        "true" "init process"
+    assert_equal "$(docker inspect --format '{{json .HostConfig.Binds}}' "$inspect_name")" \
+        "null" "host bind mounts"
+    assert_equal "$(docker inspect --format '{{json .HostConfig.Tmpfs}}' "$inspect_name")" \
+        "{\"/tmp\":\"$TMPFS_OPTIONS\"}" "temporary storage"
+
+    docker stop --time 2 "$inspect_name" >/dev/null
+    cancel_log="$(docker logs "$inspect_name" 2>&1)"
+    grep -F "worker-cleanup:ok" <<<"$cancel_log" >/dev/null
+    cleanup_container "$inspect_name"
+    assert_removed "$inspect_name"
+
+    set +e
+    output="$(run_worker boundary 2>&1)"
+    rc=$?
+    set -e
+    printf '%s\n' "$output"
+    assert_equal "$rc" "0" "boundary status"
+    grep -F "worker-boundary:ok" <<<"$output" >/dev/null
+    grep -F "worker-cleanup:ok" <<<"$output" >/dev/null
+
+    run_worker help
+    run_worker version
+    run_worker fixture
+
+    set +e
+    output="$(run_worker failure-probe 10 2>&1)"
+    rc=$?
+    set -e
+    assert_equal "$rc" "23" "failure status"
+    grep -F "worker-cleanup:ok" <<<"$output" >/dev/null
+
+    set +e
+    output="$(run_worker timeout-probe 1 2>&1)"
+    rc=$?
+    set -e
+    assert_equal "$rc" "124" "timeout status"
+    grep -F "worker-cleanup:ok" <<<"$output" >/dev/null
+
+    echo "worker-smoke:ok"
+    trap - EXIT INT TERM
+}
+
+fixture_scan() {
+    local scan_dir="$1"
+    local server_pid
+
+    bundle exec ruby -run -e httpd spec/support/fixtures/empty \
+        -b 0.0.0.0 -p 4567 >"$scan_dir/fixture-server.log" 2>&1 &
+    server_pid=$!
+    trap 'kill "$server_pid" >/dev/null 2>&1 || true' EXIT INT TERM
+
+    for _ in {1..50}; do
+        if bundle exec ruby -rsocket -e \
+            'TCPSocket.new("127.0.0.1", 4567).close' 2>/dev/null; then
+            break
+        fi
+        sleep 0.1
+    done
+
+    bundle exec ruby -rsocket -e \
+        'TCPSocket.new("127.0.0.1", 4567).close'
+
+    bundle exec ruby bin/arachni \
+        --daemon-friendly \
+        --scope-dom-depth-limit 0 \
+        --scope-page-limit 1 \
+        --audit-links \
+        --checks interesting_responses \
+        --platforms-no-fingerprinting \
+        --timeout 00:00:30 \
+        --report-save-path "$scan_dir/fixture.afr" \
+        http://0.0.0.0:4567/placeholder
+
+    [[ -s "$scan_dir/fixture.afr" ]]
+    kill "$server_pid" >/dev/null 2>&1 || true
+    wait "$server_pid" 2>/dev/null || true
+    trap - EXIT INT TERM
+    echo "worker-fixture:ok"
+}
+
+action_main() {
+    local scan_dir="$1"
+    local action="$2"
+
+    case "$action" in
+        help)
+            bundle exec ruby bin/arachni --help
+            ;;
+        version)
+            bundle exec ruby bin/arachni --version
+            ;;
+        fixture)
+            fixture_scan "$scan_dir"
+            ;;
+        boundary)
+            local uid owner cap_eff route_count active_networks path
+            uid="$(id -u)"
+            owner="$(stat -c '%u:%g' "$scan_dir")"
+            cap_eff="$(awk '/^CapEff:/ { print $2 }' /proc/self/status)"
+            route_count="$(awk 'NR > 1 { count++ } END { print count + 0 }' /proc/net/route)"
+            active_networks=""
+            for path in /sys/class/net/*; do
+                [[ "${path##*/}" == lo || ! -r "$path/operstate" ]] && continue
+                if [[ "$(<"$path/operstate")" == up ]]; then
+                    active_networks+="${path##*/} "
+                fi
+            done
+            printf 'worker-boundary:evidence uid=%s owner=%s cap_eff=%s routes=%s active_networks=%s\n' \
+                "$uid" "$owner" "$cap_eff" "$route_count" "${active_networks:-none}"
+            [[ "$uid" != 0 ]]
+            [[ "$owner" == "$WORKER_USER" ]]
+            [[ -w "$scan_dir" ]]
+            [[ ! -w /opt/arachni ]]
+            [[ "$cap_eff" == 0000000000000000 ]]
+            [[ "$route_count" == 0 ]]
+            [[ -z "$active_networks" ]]
+            [[ ! -e /var/run/docker.sock ]]
+            [[ ! -e "$HOME/.ssh" ]]
+            printf 'worker-boundary:ok uid=%s gid=%s tmp=%s\n' \
+                "$(id -u)" "$(id -g)" "$scan_dir"
+            ;;
+        check)
+            bundle exec ruby -e '
+                files = Dir["{lib,components,ui,spec}/**/*.rb"] +
+                    Dir["bin/*"] + %w[Rakefile arachni.gemspec]
+                files.each { |file| RubyVM::InstructionSequence.compile_file(file) }
+                puts "ruby-syntax:ok files=#{files.size}"
+            '
+            bundle exec rspec spec/arachni/option_groups/scope_spec.rb
+            ;;
+        failure-probe)
+            return 23
+            ;;
+        timeout-probe)
+            sleep 10
+            ;;
+        hold)
+            echo "worker-hold:ready"
+            sleep 30
+            ;;
+        *)
+            echo "Unknown internal worker action: $action" >&2
+            return 64
+            ;;
+    esac
+}
+
+internal_main() {
+    local action="${1:-help}"
+    local runtime="${ARACHNI_RUNTIME_SECONDS:-$RUNTIME_SECONDS}"
+    local scan_dir runner_pid rc
+
+    [[ "$runtime" =~ ^[1-9][0-9]*$ ]] || {
+        echo "ARACHNI_RUNTIME_SECONDS must be a positive integer." >&2
+        return 64
+    }
+
+    scan_dir="$(mktemp -d /tmp/arachni-scan.XXXXXX)"
+    chmod 0700 "$scan_dir"
+    mkdir -p "$scan_dir"/{bundle,home,logs,tmp}
+
+    export HOME="$scan_dir/home"
+    export TMPDIR="$scan_dir/tmp"
+    export BUNDLE_APP_CONFIG="$scan_dir/bundle"
+    export ARACHNI_FRAMEWORK_LOGDIR="$scan_dir/logs"
+
+    cleanup() {
+        local status=$?
+        trap - EXIT INT TERM HUP
+        rm -rf -- "$scan_dir"
+        if [[ "${ARACHNI_CLEANUP_EVIDENCE:-0}" == 1 ]]; then
+            echo "worker-cleanup:ok"
+        fi
+        exit "$status"
+    }
+
+    forward_signal() {
+        local signal="$1"
+        kill "-$signal" "$runner_pid" >/dev/null 2>&1 || true
+    }
+
+    trap cleanup EXIT
+    trap 'forward_signal INT' INT
+    trap 'forward_signal TERM' TERM
+    trap 'forward_signal HUP' HUP
+
+    timeout --signal=TERM --kill-after=5 "$runtime" \
+        "$0" action "$scan_dir" "$action" &
+    runner_pid=$!
+
+    set +e
+    wait "$runner_pid"
+    rc=$?
+    set -e
+    exit "$rc"
+}
+
+usage() {
+    cat <<'USAGE'
+Usage: ./script/worker COMMAND
+
+Commands:
+  build    Build the pinned worker image.
+  help     Run scanner help inside the contained worker.
+  version  Run scanner version inside the contained worker.
+  fixture  Scan only the bundled local fixture.
+  check    Run Ruby syntax and the focused options spec inside the worker.
+  smoke    Verify the boundary, lifecycle cleanup, help, version, and fixture scan.
+USAGE
+}
+
+case "${1:-}" in
+    internal)
+        shift
+        internal_main "$@"
+        ;;
+    action)
+        shift
+        action_main "$@"
+        ;;
+    build)
+        docker build --pull --tag "$IMAGE" .
+        ;;
+    help|version|fixture|check)
+        run_worker "$1"
+        ;;
+    smoke)
+        smoke
+        ;;
+    *)
+        usage
+        exit 64
+        ;;
+esac
