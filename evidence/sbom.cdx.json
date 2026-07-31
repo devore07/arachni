@@ -1,0 +1,1416 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "bom-ref": "pkg:gem/arachni@1.6.1.3",
+      "name": "arachni",
+      "version": "1.6.1.3",
+      "purl": "pkg:gem/arachni@1.6.1.3",
+      "licenses": [
+        {
+          "license": {
+            "name": "Arachni Public Source License"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "arachni:gemfile-lock-sha256",
+          "value": "bd0352eddb744bcf309e1f2697461523cb59df0978ae4bf80749a9579cf8b653"
+        },
+        {
+          "name": "arachni:dependency-graph-sha256",
+          "value": "5f9fdf3b545590e724645ec652faa251c4c4b2c66649b5afeab9dcf901650d2d"
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/addressable@2.9.0",
+      "name": "addressable",
+      "version": "2.9.0",
+      "purl": "pkg:gem/addressable@2.9.0",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/arachni-reactor@0.1.3.2",
+      "name": "arachni-reactor",
+      "version": "0.1.3.2",
+      "purl": "pkg:gem/arachni-reactor@0.1.3.2",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD 3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/arachni-rpc@0.2.1.4",
+      "name": "arachni-rpc",
+      "version": "0.2.1.4",
+      "purl": "pkg:gem/arachni-rpc@0.2.1.4",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/awesome_print@1.6.1",
+      "name": "awesome_print",
+      "version": "1.6.1",
+      "purl": "pkg:gem/awesome_print@1.6.1",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/bundler@2.1.4",
+      "name": "bundler",
+      "version": "2.1.4",
+      "purl": "pkg:gem/bundler@2.1.4",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/childprocess@0.9.0",
+      "name": "childprocess",
+      "version": "0.9.0",
+      "purl": "pkg:gem/childprocess@0.9.0",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/coderay@1.1.2",
+      "name": "coderay",
+      "version": "1.1.2",
+      "purl": "pkg:gem/coderay@1.1.2",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/concurrent-ruby-ext@1.0.5",
+      "name": "concurrent-ruby-ext",
+      "version": "1.0.5",
+      "purl": "pkg:gem/concurrent-ruby-ext@1.0.5",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/concurrent-ruby@1.0.5",
+      "name": "concurrent-ruby",
+      "version": "1.0.5",
+      "purl": "pkg:gem/concurrent-ruby@1.0.5",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/crass@1.0.7",
+      "name": "crass",
+      "version": "1.0.7",
+      "purl": "pkg:gem/crass@1.0.7",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/date@3.5.1",
+      "name": "date",
+      "version": "3.5.1",
+      "purl": "pkg:gem/date@3.5.1",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD-2-Clause"
+          }
+        },
+        {
+          "license": {
+            "name": "Ruby"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/diff-lcs@1.6.2",
+      "name": "diff-lcs",
+      "version": "1.6.2",
+      "purl": "pkg:gem/diff-lcs@1.6.2",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "Artistic-1.0-Perl"
+          }
+        },
+        {
+          "license": {
+            "name": "GPL-2.0-or-later"
+          }
+        },
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/ethon@0.18.0",
+      "name": "ethon",
+      "version": "0.18.0",
+      "purl": "pkg:gem/ethon@0.18.0",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/faker@3.4.2",
+      "name": "faker",
+      "version": "3.4.2",
+      "purl": "pkg:gem/faker@3.4.2",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/ffi@1.17.4",
+      "name": "ffi",
+      "version": "1.17.4",
+      "purl": "pkg:gem/ffi@1.17.4",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/http_parser.rb@0.6.0",
+      "name": "http_parser.rb",
+      "version": "0.6.0",
+      "purl": "pkg:gem/http_parser.rb@0.6.0",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/i18n@1.14.8",
+      "name": "i18n",
+      "version": "1.14.8",
+      "purl": "pkg:gem/i18n@1.14.8",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/io-console@0.8.2",
+      "name": "io-console",
+      "version": "0.8.2",
+      "purl": "pkg:gem/io-console@0.8.2",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD-2-Clause"
+          }
+        },
+        {
+          "license": {
+            "name": "Ruby"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/kramdown@2.5.2",
+      "name": "kramdown",
+      "version": "2.5.2",
+      "purl": "pkg:gem/kramdown@2.5.2",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/logger@1.7.0",
+      "name": "logger",
+      "version": "1.7.0",
+      "purl": "pkg:gem/logger@1.7.0",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD-2-Clause"
+          }
+        },
+        {
+          "license": {
+            "name": "Ruby"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/loofah@2.25.2",
+      "name": "loofah",
+      "version": "2.25.2",
+      "purl": "pkg:gem/loofah@2.25.2",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/mail@2.9.1",
+      "name": "mail",
+      "version": "2.9.1",
+      "purl": "pkg:gem/mail@2.9.1",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/method_source@1.1.0",
+      "name": "method_source",
+      "version": "1.1.0",
+      "purl": "pkg:gem/method_source@1.1.0",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/mini_mime@1.1.5",
+      "name": "mini_mime",
+      "version": "1.1.5",
+      "purl": "pkg:gem/mini_mime@1.1.5",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/mini_portile2@2.8.9",
+      "name": "mini_portile2",
+      "version": "2.8.9",
+      "purl": "pkg:gem/mini_portile2@2.8.9",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/msgpack@1.2.4",
+      "name": "msgpack",
+      "version": "1.2.4",
+      "purl": "pkg:gem/msgpack@1.2.4",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache 2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/multi_json@1.15.0",
+      "name": "multi_json",
+      "version": "1.15.0",
+      "purl": "pkg:gem/multi_json@1.15.0",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/mustermann@1.1.2",
+      "name": "mustermann",
+      "version": "1.1.2",
+      "purl": "pkg:gem/mustermann@1.1.2",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/net-imap@0.4.25",
+      "name": "net-imap",
+      "version": "0.4.25",
+      "purl": "pkg:gem/net-imap@0.4.25",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD-2-Clause"
+          }
+        },
+        {
+          "license": {
+            "name": "Ruby"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/net-pop@0.1.2",
+      "name": "net-pop",
+      "version": "0.1.2",
+      "purl": "pkg:gem/net-pop@0.1.2",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD-2-Clause"
+          }
+        },
+        {
+          "license": {
+            "name": "Ruby"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/net-protocol@0.2.2",
+      "name": "net-protocol",
+      "version": "0.2.2",
+      "purl": "pkg:gem/net-protocol@0.2.2",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD-2-Clause"
+          }
+        },
+        {
+          "license": {
+            "name": "Ruby"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/net-smtp@0.5.1",
+      "name": "net-smtp",
+      "version": "0.5.1",
+      "purl": "pkg:gem/net-smtp@0.5.1",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD-2-Clause"
+          }
+        },
+        {
+          "license": {
+            "name": "Ruby"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/nio4r@2.7.5",
+      "name": "nio4r",
+      "version": "2.7.5",
+      "purl": "pkg:gem/nio4r@2.7.5",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD-2-Clause"
+          }
+        },
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/nokogiri@1.15.7",
+      "name": "nokogiri",
+      "version": "1.15.7",
+      "purl": "pkg:gem/nokogiri@1.15.7",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/oj@3.6.5",
+      "name": "oj",
+      "version": "3.6.5",
+      "purl": "pkg:gem/oj@3.6.5",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/oj_mimic_json@1.0.1",
+      "name": "oj_mimic_json",
+      "version": "1.0.1",
+      "purl": "pkg:gem/oj_mimic_json@1.0.1",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "GPL-3.0"
+          }
+        },
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/ox@2.9.4",
+      "name": "ox",
+      "version": "2.9.4",
+      "purl": "pkg:gem/ox@2.9.4",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/pony@1.12",
+      "name": "pony",
+      "version": "1.12",
+      "purl": "pkg:gem/pony@1.12",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/pry@0.16.0",
+      "name": "pry",
+      "version": "0.16.0",
+      "purl": "pkg:gem/pry@0.16.0",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/public_suffix@5.1.1",
+      "name": "public_suffix",
+      "version": "5.1.1",
+      "purl": "pkg:gem/public_suffix@5.1.1",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/puma@6.6.1",
+      "name": "puma",
+      "version": "6.6.1",
+      "purl": "pkg:gem/puma@6.6.1",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/racc@1.8.1",
+      "name": "racc",
+      "version": "1.8.1",
+      "purl": "pkg:gem/racc@1.8.1",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD-2-Clause"
+          }
+        },
+        {
+          "license": {
+            "name": "Ruby"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/rack-protection@2.2.0",
+      "name": "rack-protection",
+      "version": "2.2.0",
+      "purl": "pkg:gem/rack-protection@2.2.0",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/rack-test@2.2.0",
+      "name": "rack-test",
+      "version": "2.2.0",
+      "purl": "pkg:gem/rack-test@2.2.0",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/rack@2.2.3.1",
+      "name": "rack",
+      "version": "2.2.3.1",
+      "purl": "pkg:gem/rack@2.2.3.1",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/rake@13.4.2",
+      "name": "rake",
+      "version": "13.4.2",
+      "purl": "pkg:gem/rake@13.4.2",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/rb-readline@0.5.5",
+      "name": "rb-readline",
+      "version": "0.5.5",
+      "purl": "pkg:gem/rb-readline@0.5.5",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/regexp_parser@2.12.0",
+      "name": "regexp_parser",
+      "version": "2.12.0",
+      "purl": "pkg:gem/regexp_parser@2.12.0",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/reline@0.6.3",
+      "name": "reline",
+      "version": "0.6.3",
+      "purl": "pkg:gem/reline@0.6.3",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "Ruby"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/rexml@3.4.4",
+      "name": "rexml",
+      "version": "3.4.4",
+      "purl": "pkg:gem/rexml@3.4.4",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD-2-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/rspec-core@3.13.6",
+      "name": "rspec-core",
+      "version": "3.13.6",
+      "purl": "pkg:gem/rspec-core@3.13.6",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/rspec-expectations@3.13.5",
+      "name": "rspec-expectations",
+      "version": "3.13.5",
+      "purl": "pkg:gem/rspec-expectations@3.13.5",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/rspec-mocks@3.13.8",
+      "name": "rspec-mocks",
+      "version": "3.13.8",
+      "purl": "pkg:gem/rspec-mocks@3.13.8",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/rspec-support@3.13.7",
+      "name": "rspec-support",
+      "version": "3.13.7",
+      "purl": "pkg:gem/rspec-support@3.13.7",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/rspec@3.13.2",
+      "name": "rspec",
+      "version": "3.13.2",
+      "purl": "pkg:gem/rspec@3.13.2",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/ruby2_keywords@0.0.5",
+      "name": "ruby2_keywords",
+      "version": "0.0.5",
+      "purl": "pkg:gem/ruby2_keywords@0.0.5",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD-2-Clause"
+          }
+        },
+        {
+          "license": {
+            "name": "Ruby"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/rubyzip@2.4.1",
+      "name": "rubyzip",
+      "version": "2.4.1",
+      "purl": "pkg:gem/rubyzip@2.4.1",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD 2-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/selenium-webdriver@4.1.0",
+      "name": "selenium-webdriver",
+      "version": "4.1.0",
+      "purl": "pkg:gem/selenium-webdriver@4.1.0",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/sinatra-contrib@2.2.0",
+      "name": "sinatra-contrib",
+      "version": "2.2.0",
+      "purl": "pkg:gem/sinatra-contrib@2.2.0",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/sinatra@2.2.0",
+      "name": "sinatra",
+      "version": "2.2.0",
+      "purl": "pkg:gem/sinatra@2.2.0",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/terminal-table@1.8.0",
+      "name": "terminal-table",
+      "version": "1.8.0",
+      "purl": "pkg:gem/terminal-table@1.8.0",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/tilt@2.8.0",
+      "name": "tilt",
+      "version": "2.8.0",
+      "purl": "pkg:gem/tilt@2.8.0",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/timeout@0.6.1",
+      "name": "timeout",
+      "version": "0.6.1",
+      "purl": "pkg:gem/timeout@0.6.1",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD-2-Clause"
+          }
+        },
+        {
+          "license": {
+            "name": "Ruby"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/typhoeus@1.3.0",
+      "name": "typhoeus",
+      "version": "1.3.0",
+      "purl": "pkg:gem/typhoeus@1.3.0",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/unicode-display_width@1.8.0",
+      "name": "unicode-display_width",
+      "version": "1.8.0",
+      "purl": "pkg:gem/unicode-display_width@1.8.0",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:gem/watir@6.19.1",
+      "name": "watir",
+      "version": "6.19.1",
+      "purl": "pkg:gem/watir@6.19.1",
+      "properties": [
+        {
+          "name": "arachni:bundler-platform",
+          "value": "ruby"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    }
+  ]
+}

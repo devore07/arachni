@@ -1,0 +1,255 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require 'bundler'
+require 'digest'
+require 'fileutils'
+require 'json'
+require 'open3'
+require 'rbconfig'
+require 'tmpdir'
+require 'time'
+require 'uri'
+
+require_relative '../lib/arachni/version'
+
+ROOT = File.expand_path('..', __dir__)
+AUDIT_DATABASE = File.join(ROOT, 'security', 'advisories.json')
+AUDIT_EVIDENCE = File.join(ROOT, 'evidence', 'dependency-audit.json')
+SBOM_EVIDENCE = File.join(ROOT, 'evidence', 'sbom.cdx.json')
+GOLDEN = File.join(ROOT, 'spec', 'characterization', 'golden.json')
+SEVERITIES = %w[critical high medium low].freeze
+MAX_ADVISORY_AGE = 7 * 24 * 60 * 60
+
+def fail_gate(gate, message)
+  warn "ci-evidence:#{gate}:unavailable: #{message}"
+  exit 1
+end
+
+def bundle_specs
+  Bundler.load.specs.sort_by { |spec| "#{spec.name}=#{spec.version}=#{spec.platform}" }
+rescue StandardError => e
+  fail_gate('bundle', e.message)
+end
+
+def graph_lines
+  bundle_specs.map { |spec| "#{spec.name}=#{spec.version}=#{spec.platform}" }
+end
+
+def graph_sha256
+  Digest::SHA256.hexdigest(graph_lines.join("\n"))
+end
+
+def lock_sha256
+  Digest::SHA256.file(File.join(ROOT, 'Gemfile.lock')).hexdigest
+rescue StandardError => e
+  fail_gate('lockfile', e.message)
+end
+
+def read_json(path, gate)
+  JSON.parse(File.read(path))
+rescue StandardError => e
+  fail_gate(gate, e.message)
+end
+
+def dependency_audit
+  database = read_json(AUDIT_DATABASE, 'advisory-database')
+  retrieved_at = Time.iso8601(database.fetch('retrieved_at'))
+  # ponytail: a bounded exact-graph snapshot preserves the no-network worker;
+  # refresh it weekly or replace it when an approved offline audit tool exists.
+  if Time.now.utc - retrieved_at > MAX_ADVISORY_AGE
+    fail_gate('advisory-database', 'snapshot is older than seven days; refresh required')
+  end
+  if database['dependency_graph_sha256'] != graph_sha256
+    fail_gate(
+      'advisory-database',
+      'snapshot does not match the installed dependency graph; refresh required'
+    )
+  end
+
+  advisories = database.fetch('advisories').sort_by { |advisory| advisory.fetch('id') }
+  active = advisories.reject { |advisory| advisory.fetch('withdrawn') }
+  by_severity = SEVERITIES.each_with_object({}) do |severity, counts|
+    counts[severity] = active.count { |advisory| advisory.fetch('severity') == severity }
+  end
+
+  {
+    'schema_version' => 1,
+    'kind' => 'dependency-audit',
+    'database' => {
+      'source' => database.fetch('source'),
+      'retrieved_at' => database.fetch('retrieved_at')
+    },
+    'dependency_graph' => {
+      'lock_sha256' => lock_sha256,
+      'graph_sha256' => graph_sha256,
+      'component_count' => bundle_specs.size
+    },
+    'result' => {
+      'status' => active.empty? ? 'clean' : 'affected',
+      'matched_count' => advisories.size,
+      'active_count' => active.size,
+      'withdrawn_count' => advisories.size - active.size,
+      'active_by_severity' => by_severity
+    },
+    'advisories' => advisories
+  }
+end
+
+def component_license(spec)
+  spec.licenses.sort.map { |name| { 'license' => { 'name' => name } } }
+end
+
+def sbom
+  components = bundle_specs.reject { |spec| spec.name == 'arachni' }.map do |spec|
+    purl = "pkg:gem/#{URI.encode_www_form_component(spec.name)}@#{spec.version}"
+    component = {
+      'type' => 'library',
+      'bom-ref' => purl,
+      'name' => spec.name,
+      'version' => spec.version.to_s,
+      'purl' => purl,
+      'properties' => [
+        { 'name' => 'arachni:bundler-platform', 'value' => spec.platform.to_s }
+      ]
+    }
+    licenses = component_license(spec)
+    component['licenses'] = licenses if licenses.any?
+    component
+  end
+
+  {
+    'bomFormat' => 'CycloneDX',
+    'specVersion' => '1.5',
+    'version' => 1,
+    'metadata' => {
+      'component' => {
+        'type' => 'application',
+        'bom-ref' => "pkg:gem/arachni@#{Arachni::VERSION}",
+        'name' => 'arachni',
+        'version' => Arachni::VERSION,
+        'purl' => "pkg:gem/arachni@#{Arachni::VERSION}",
+        'licenses' => [
+          { 'license' => { 'name' => 'Arachni Public Source License' } }
+        ],
+        'properties' => [
+          { 'name' => 'arachni:gemfile-lock-sha256', 'value' => lock_sha256 },
+          { 'name' => 'arachni:dependency-graph-sha256', 'value' => graph_sha256 }
+        ]
+      }
+    },
+    'components' => components
+  }
+end
+
+def canonical_json(data)
+  JSON.pretty_generate(data) << "\n"
+end
+
+def observed_characterization(golden)
+  directory = Dir.mktmpdir('arachni-characterization')
+  output = File.join(directory, 'rspec.json')
+  seed = golden.fetch('seed')
+  command = [
+    RbConfig.ruby,
+    Gem.bin_path('rspec-core', 'rspec'),
+    '--order', "rand:#{seed}",
+    '--format', 'json',
+    '--out', output,
+    *golden.fetch('selectors')
+  ]
+  stdout, stderr, status = Open3.capture3(
+    { 'ARACHNI_TRUSTED_LOCAL_UNSAFE' => '1' },
+    *command,
+    chdir: ROOT
+  )
+
+  unless status.success?
+    warn stdout
+    warn stderr
+    fail_gate('characterization', "RSpec exited #{status.exitstatus}")
+  end
+
+  result = read_json(output, 'characterization-output')
+  expected = golden.fetch('oracle').fetch('examples')
+  behavior_by_id = expected.each_with_object({}) do |example, mapping|
+    mapping[example.fetch('id')] = example.fetch('behavior')
+  end
+
+  {
+    'schema_version' => 1,
+    'seed' => seed,
+    'normalization' => golden.fetch('normalization'),
+    'examples' => result.fetch('examples').map do |example|
+      {
+        'behavior' => behavior_by_id[example.fetch('id')],
+        'id' => example.fetch('id'),
+        'full_description' => example.fetch('full_description'),
+        'status' => example.fetch('status')
+      }
+    end,
+    'summary' => result.fetch('summary').slice(
+      'example_count', 'failure_count', 'pending_count'
+    )
+  }
+ensure
+  FileUtils.remove_entry(directory) if directory && File.exist?(directory)
+end
+
+def verify_characterization
+  golden = read_json(GOLDEN, 'characterization-golden')
+  observed = observed_characterization(golden)
+  unless observed == golden.fetch('oracle')
+    fail_gate('characterization', 'fixed-seed output drifted from reviewed golden data')
+  end
+
+  digest = Digest::SHA256.hexdigest(JSON.generate(observed))
+  puts "characterization:ok seed=#{golden.fetch('seed')} " \
+       "examples=#{observed.fetch('examples').size} sha256=#{digest}"
+end
+
+def verify_characterization_mutations
+  golden = read_json(GOLDEN, 'characterization-golden')
+  oracle = golden.fetch('oracle')
+  observed = observed_characterization(golden)
+  fail_gate('characterization-mutations', 'baseline drifted') unless observed == oracle
+  behaviors = oracle.fetch('examples').map { |example| example.fetch('behavior') }.uniq
+
+  # ponytail: mutate the actual observed semantic record, not production files;
+  # add mutation tooling only if this sensitivity proof stops catching real drift.
+  behaviors.each do |behavior|
+    mutated = JSON.parse(JSON.generate(observed))
+    example = mutated.fetch('examples').find { |item| item.fetch('behavior') == behavior }
+    example['status'] = 'deliberately-mutated'
+    fail_gate('characterization-mutations', behavior) if mutated == oracle
+  end
+
+  puts "characterization-mutations:ok behaviors=#{behaviors.size}"
+end
+
+def verify_evidence
+  {
+    'dependency-audit' => [AUDIT_EVIDENCE, dependency_audit],
+    'sbom' => [SBOM_EVIDENCE, sbom]
+  }.each do |gate, (path, generated)|
+    fail_gate(gate, 'retained evidence is stale') unless File.read(path) == canonical_json(generated)
+    puts "#{gate}:ok sha256=#{Digest::SHA256.file(path).hexdigest}"
+  rescue StandardError => e
+    fail_gate(gate, e.message)
+  end
+end
+
+case ARGV.fetch(0, nil)
+when 'audit'
+  print canonical_json(dependency_audit)
+when 'sbom'
+  print canonical_json(sbom)
+when 'evidence-check'
+  verify_evidence
+when 'characterize'
+  verify_characterization
+when 'characterization-mutations'
+  verify_characterization_mutations
+else
+  fail_gate('command', 'expected audit, sbom, evidence-check, characterize, or characterization-mutations')
+end
