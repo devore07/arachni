@@ -118,11 +118,14 @@ class LinkTemplate < Base
         def from_rpc_data( data )
             if data['initialization_options']['template']
                 data['initialization_options']['template'] =
-                    Regexp.new( data['initialization_options']['template'] )
+                    Arachni::Support::SafeRegexp.compile(
+                        data['initialization_options']['template']
+                    )
             end
 
             if data['template']
-                data['template'] = Regexp.new( data['template'] )
+                data['template'] =
+                    Arachni::Support::SafeRegexp.compile( data['template'] )
             end
 
             super data

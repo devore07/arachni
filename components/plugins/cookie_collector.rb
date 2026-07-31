@@ -63,7 +63,7 @@ class Arachni::Plugins::CookieCollector < Arachni::Plugin::Base
     end
 
     def filter( cookies )
-        @filter ||= Regexp.new( options[:filter] ) if options[:filter]
+        @filter ||= Arachni::Support::SafeRegexp.compile( options[:filter] ) if options[:filter]
 
         return cookies if !@filter
         cookies.select { |name, _| name =~ @filter }

@@ -115,7 +115,9 @@ class DOM < DOM
     end
 
     def self.from_rpc_data( data )
-        super data.merge( 'template' => Regexp.new( data['template'] ) )
+        super data.merge(
+            'template' => Arachni::Support::SafeRegexp.compile( data['template'] )
+        )
     end
 
     private

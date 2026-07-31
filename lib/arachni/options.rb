@@ -10,6 +10,7 @@ require 'yaml'
 require 'singleton'
 
 require_relative 'error'
+require_relative 'support/safe_yaml'
 require_relative 'trusted_local'
 require_relative 'utilities'
 
@@ -330,8 +331,32 @@ class Options
     #
     # @return   [Arachni::Options]
     def load( filepath )
-        TrustedLocal.require!( 'Legacy profile import' )
-        update( YAML.load_file( filepath ) )
+        profile = Support::SafeYAML.load_file filepath
+        fail Support::SafeYAML::Error, 'Options profile must contain a mapping.' if !profile.is_a?( Hash )
+
+        profile.each do |name, values|
+            name = name.to_s
+            group_name = group_classes.keys.find { |candidate| candidate.to_s == name }
+            if group_name
+                if !values.is_a?( Hash )
+                    fail Support::SafeYAML::Error,
+                         "Options group #{name.byteslice( 0, 128 ).inspect} must contain a mapping."
+                end
+
+                group = send group_name
+                values.each_key do |option|
+                    next if group.respond_to?( "#{option}=" )
+                    label = "#{name}.#{option}".byteslice( 0, 128 ).inspect
+                    fail Support::SafeYAML::Error,
+                         "Unknown option #{label}."
+                end
+            elsif !respond_to?( "#{name}=" )
+                fail Support::SafeYAML::Error,
+                     "Unknown option #{name.byteslice( 0, 128 ).inspect}."
+            end
+        end
+
+        update profile
     end
 
     # @return    [Hash]

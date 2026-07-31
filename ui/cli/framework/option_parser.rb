@@ -68,11 +68,12 @@ class OptionParser < UI::CLI::OptionParser
         separator ''
         separator 'Scope'
 
-        on( '--scope-include-pattern PATTERN', Regexp,
+        on( '--scope-include-pattern PATTERN', String,
             'Only include resources whose path/action matches PATTERN.',
             '(Can be used multiple times.)'
         ) do |pattern|
-            options.scope.include_path_patterns << pattern
+            options.scope.include_path_patterns <<
+                Arachni::Support::SafeRegexp.compile( pattern )
         end
 
         on( '--scope-include-subdomains', 'Follow links to subdomains.',
@@ -81,11 +82,12 @@ class OptionParser < UI::CLI::OptionParser
             options.scope.include_subdomains = true
         end
 
-        on( '--scope-exclude-pattern PATTERN', Regexp,
+        on( '--scope-exclude-pattern PATTERN', String,
                'Exclude resources whose path/action matches PATTERN.',
                '(Can be used multiple times.)'
         ) do |pattern|
-            options.scope.exclude_path_patterns << pattern
+            options.scope.exclude_path_patterns <<
+                Arachni::Support::SafeRegexp.compile( pattern )
         end
 
         on( '--scope-exclude-file-extensions EXTENSION,EXTENSION2,..',
@@ -94,11 +96,12 @@ class OptionParser < UI::CLI::OptionParser
             options.scope.exclude_file_extensions = extensions.split(',')
         end
 
-        on( '--scope-exclude-content-pattern PATTERN', Regexp,
+        on( '--scope-exclude-content-pattern PATTERN', String,
                'Exclude pages whose content matches PATTERN.',
                '(Can be used multiple times.)'
         ) do |pattern|
-            options.scope.exclude_content_patterns << pattern
+            options.scope.exclude_content_patterns <<
+                Arachni::Support::SafeRegexp.compile( pattern )
         end
 
         on( '--scope-exclude-binaries',
@@ -114,7 +117,9 @@ class OptionParser < UI::CLI::OptionParser
                '(Can be used multiple times.)'
         ) do |rule|
             pattern, counter = rule.split( ':', 2 )
-            options.scope.redundant_path_patterns[ Regexp.new( pattern ) ] =
+            options.scope.redundant_path_patterns[
+                Arachni::Support::SafeRegexp.compile( pattern )
+            ] =
                 Integer( counter )
         end
 
@@ -160,7 +165,9 @@ class OptionParser < UI::CLI::OptionParser
             'Use:         articles/[\w-]+/(\d+):articles.php?id=\1'
         ) do |rule|
             pattern, substitution = rule.split( ':', 2 )
-            options.scope.url_rewrites[ Regexp.new( pattern ) ] =
+            options.scope.url_rewrites[
+                Arachni::Support::SafeRegexp.compile( pattern )
+            ] =
                 substitution
         end
 
@@ -224,7 +231,7 @@ class OptionParser < UI::CLI::OptionParser
             options.audit.headers = true
         end
 
-        on( '--audit-link-template TEMPLATE', Regexp,
+        on( '--audit-link-template TEMPLATE', String,
             'Regular expression with named captures to use to extract input information from generic paths.',
             "To extract the 'input1' and 'input2' inputs from:",
             '  http://example.com/input1/value1/input2/value2',
@@ -233,7 +240,9 @@ class OptionParser < UI::CLI::OptionParser
             '(Can be used multiple times.)'
         ) do |pattern|
             # We merge this way to enforce validation from the options group.
-            options.audit.link_templates |= [pattern]
+            options.audit.link_templates |= [
+                Arachni::Support::SafeRegexp.compile( pattern )
+            ]
         end
 
         on( '--audit-jsons', 'Audit JSON request inputs.' ) do
@@ -278,16 +287,18 @@ class OptionParser < UI::CLI::OptionParser
             options.audit.with_both_http_methods = true
         end
 
-        on( '--audit-exclude-vector PATTERN', Regexp,
+        on( '--audit-exclude-vector PATTERN', String,
                'Exclude input vectors whose name matches PATTERN.',
                '(Can be used multiple times.)' ) do |name|
-            options.audit.exclude_vector_patterns << name
+            options.audit.exclude_vector_patterns <<
+                Arachni::Support::SafeRegexp.compile( name )
         end
 
-        on( '--audit-include-vector PATTERN', Regexp,
+        on( '--audit-include-vector PATTERN', String,
             'Include only input vectors whose name matches PATTERN.',
             '(Can be used multiple times.)' ) do |name|
-            options.audit.include_vector_patterns << name
+            options.audit.include_vector_patterns <<
+                Arachni::Support::SafeRegexp.compile( name )
         end
     end
 
@@ -537,7 +548,7 @@ class OptionParser < UI::CLI::OptionParser
             options.session.check_url = url.to_s
         end
 
-        on( '--session-check-pattern PATTERN', Regexp,
+        on( '--session-check-pattern PATTERN', String,
                "Pattern used against the body of the 'session-check-url'" <<
                    ' to verify that the scanner is still logged in to the web application.',
                "(Requires 'session-check-url'.)"
@@ -555,11 +566,13 @@ class OptionParser < UI::CLI::OptionParser
             '(Can be used multiple times.)'
         ) do |rule|
             pattern, value = rule.split( ':', 2 )
-            options.input.values[Regexp.new(pattern)] = value
+            options.input.values[
+                Arachni::Support::SafeRegexp.compile( pattern )
+            ] = value
         end
 
         on( '--input-values-file FILE',
-            'YAML file containing a Hash object with regular expressions,' <<
+            'YAML file containing a mapping with regular expression sources,' <<
                 ' to match against input names, as keys and input values as values.'
         ) do |file|
             options.input.update_values_from_file( file )
@@ -595,7 +608,9 @@ class OptionParser < UI::CLI::OptionParser
             ' URL matches the PATTERN.'
         ) do |rule|
             pattern, css = rule.split( ':', 2 )
-            options.browser_cluster.wait_for_elements[ Regexp.new( pattern ) ] =
+            options.browser_cluster.wait_for_elements[
+                Arachni::Support::SafeRegexp.compile( pattern )
+            ] =
                 css
         end
 

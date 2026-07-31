@@ -171,7 +171,7 @@ module SafeData
         when 'regexp'
             exact_keys! object, %w($type source options)
             fail Error, 'Malformed regular expression.' if !object['options'].is_a?( Integer )
-            Regexp.new(
+            SafeRegexp.compile(
                 bounded_string( object['source'], MAX_REGEXP_BYTES ),
                 object['options']
             )

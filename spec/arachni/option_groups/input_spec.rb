@@ -63,9 +63,32 @@ describe Arachni::OptionGroups::Input do
         it 'updates #values from the given file' do
             subject.update_values_from_file( file )
             expect(subject.values).to eq({
-                /test/        => 'blah',
+                /test/i       => 'blah',
                 /other-test/i => 'blah2'
             })
+        end
+
+        it 'rejects invalid regular expressions' do
+            invalid = "#{Dir.tmpdir}/arachni-input-invalid-#{Process.pid}.yml"
+            IO.write invalid, "\"[\": value\n"
+
+            expect {
+                subject.update_values_from_file invalid
+            }.to raise_error Arachni::Support::SafeRegexp::Error, /Invalid/
+        ensure
+            FileUtils.rm_f invalid
+        end
+
+        it 'rejects object-tagged values with a migration error' do
+            invalid = "#{Dir.tmpdir}/arachni-input-tag-#{Process.pid}.yml"
+            IO.write invalid, "--- !ruby/object:Object {}\n"
+
+            expect {
+                subject.update_values_from_file invalid
+            }.to raise_error Arachni::Support::SafeYAML::Error,
+                             /Unsupported YAML tag.*migrate/
+        ensure
+            FileUtils.rm_f invalid
         end
     end
 

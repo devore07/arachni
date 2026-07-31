@@ -202,9 +202,9 @@ class Scope < Arachni::OptionGroup
         return @url_rewrites = defaults[:url_rewrites].dup if !rules
 
         @url_rewrites = rules.inject({}) do |h, (regexp, value)|
-            regexp = regexp.is_a?( Regexp ) ?
-                regexp :
-                Regexp.new( regexp.to_s, Regexp::IGNORECASE )
+            regexp = Arachni::Support::SafeRegexp.compile(
+                regexp, Regexp::IGNORECASE
+            )
             h.merge!( regexp => value )
             h
         end
@@ -234,10 +234,11 @@ class Scope < Arachni::OptionGroup
     # These options need to contain Array<Regexp>.
     [ :exclude_content_patterns, :include_path_patterns, :exclude_path_patterns ].each do |m|
         define_method( "#{m}=".to_sym ) do |arg|
-            arg = [arg].flatten.compact.
-                map { |s| s.is_a?( Regexp ) ?
-                s :
-                Regexp.new( s.to_s, Regexp::IGNORECASE ) }
+            arg = [arg].flatten.compact.map do |pattern|
+                Arachni::Support::SafeRegexp.compile(
+                    pattern, Regexp::IGNORECASE
+                )
+            end
             instance_variable_set( "@#{m}".to_sym, arg )
         end
     end
@@ -288,9 +289,9 @@ class Scope < Arachni::OptionGroup
 
         @redundant_path_patterns =
              filters.inject({}) do |h, (regexp, counter)|
-                 regexp = regexp.is_a?( Regexp ) ?
-                     regexp :
-                     Regexp.new( regexp.to_s, Regexp::IGNORECASE )
+                 regexp = Arachni::Support::SafeRegexp.compile(
+                     regexp, Regexp::IGNORECASE
+                 )
                  h.merge!( regexp => Integer( counter ) )
                  h
              end

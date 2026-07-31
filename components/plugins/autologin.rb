@@ -26,7 +26,7 @@ class Arachni::Plugins::AutoLogin < Arachni::Plugin::Base
 
     def prepare
         @parameters = request_parse_body( options[:parameters] )
-        @verifier   = Regexp.new( options[:check] )
+        @verifier   = Arachni::Support::SafeRegexp.compile options[:check]
         @url        = options[:url].to_s
 
         session.configure( url: @url, inputs: @parameters )

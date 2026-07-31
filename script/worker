@@ -292,10 +292,19 @@ action_main() {
             bundle exec rspec \
                 spec/arachni/processes/manager_spec.rb \
                 spec/arachni/support/safe_data_spec.rb \
+                spec/arachni/support/safe_yaml_spec.rb \
                 spec/arachni/snapshot_spec.rb \
                 spec/arachni/trusted_local_spec.rb \
+                spec/arachni/options_spec.rb \
+                spec/arachni/option_groups/audit_spec.rb \
+                spec/arachni/option_groups/browser_cluster_spec.rb \
+                spec/arachni/option_groups/input_spec.rb \
+                spec/arachni/option_groups/scope_spec.rb \
+                spec/arachni/option_groups/session_spec.rb \
+                spec/arachni/support/crypto/rsa_aes_cbc_spec.rb \
                 spec/arachni/data \
                 spec/arachni/state
+            bundle exec rspec spec/arachni/option_groups/paths_spec.rb:111
             ;;
         legacy-converter-check)
             local converter_output converter_rc

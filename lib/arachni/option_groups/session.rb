@@ -32,7 +32,7 @@ class Session < Arachni::OptionGroup
     def check_pattern=( pattern )
         return @check_pattern = nil if !pattern
 
-        @check_pattern = Regexp.new( pattern )
+        @check_pattern = Arachni::Support::SafeRegexp.compile pattern
     end
 
     def validate
