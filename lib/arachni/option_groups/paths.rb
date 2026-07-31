@@ -16,6 +16,11 @@ module Arachni::OptionGroups
 # @author Tasos "Zapotek" Laskos <tasos.laskos@arachni-scanner.com>
 class Paths < Arachni::OptionGroup
 
+    CONFIG_SCHEMA = {
+        'framework' => %w(logs snapshots tmpdir),
+        'cli'       => %w(report_path)
+    }.freeze
+
     attr_accessor :root
     attr_accessor :arachni
     attr_accessor :gfx
@@ -104,7 +109,36 @@ class Paths < Arachni::OptionGroup
         if !File.exist?( paths_config_file )
             @config = {}
         else
-            @config = YAML.load( IO.read( paths_config_file ) )
+            @config = Arachni::Support::SafeYAML.load_file( paths_config_file ) || {}
+            if !@config.is_a?( Hash )
+                fail Arachni::Support::SafeYAML::Error,
+                     'Path configuration must contain a mapping.'
+            end
+
+            @config.each do |category, values|
+                category = category.to_s
+                if !CONFIG_SCHEMA.include?( category ) || !values.is_a?( Hash )
+                    fail Arachni::Support::SafeYAML::Error,
+                         "Unknown path configuration category '#{category}'."
+                end
+
+                values.each do |name, value|
+                    if !CONFIG_SCHEMA[category].include?( name.to_s )
+                        fail Arachni::Support::SafeYAML::Error,
+                             "Unknown path configuration value '#{category}.#{name}'."
+                    end
+                    if !value.nil? && !value.is_a?( String )
+                        fail Arachni::Support::SafeYAML::Error,
+                             "Path configuration value '#{category}.#{name}' must be a string."
+                    end
+                end
+            end
+
+            @config = @config.each_with_object({}) do |(category, values), config|
+                config[category.to_s] = values.each_with_object({}) do |(name, value), entries|
+                    entries[name.to_s] = value
+                end
+            end
         end
 
         @config['framework'] ||= {}

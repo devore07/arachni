@@ -26,4 +26,13 @@ describe Arachni::Support::Crypto::RSA_AES_CBC do
         expect(@crypto.decrypt( @crypto.encrypt( SEED ) )).to eq(SEED)
     end
 
+    it 'rejects object-tagged encrypted data' do
+        data = Base64.encode64 "--- !ruby/object:Object {}\n"
+
+        expect {
+            @crypto.decrypt data
+        }.to raise_error Arachni::Support::SafeYAML::Error,
+                         /Unsupported YAML tag/
+    end
+
 end

@@ -20,29 +20,31 @@ class Arachni::Plugins::VectorFeed < Arachni::Plugin::Base
         # if the 'vectors' option is an array at this point then someone fed
         # them to us programmatically
         if !options[:vectors].is_a? Array
-            feed = if options[:yaml_file]
-                IO.read( options[:yaml_file] )
-            elsif options[:yaml_string]
-                options[:yaml_string]
-            else
-                ''
-            end
-
-            if !feed || feed.empty?
-                print_bad 'The feed is empty, bailing out.'
-                return
-            end
-
-            feed = YAML.load_stream( StringIO.new( feed ) ).flatten
-
             yaml_err = 'Invalid YAML syntax, bailing out..'
             begin
-                if !feed.is_a? Array
+                documents = if options[:yaml_file]
+                    Arachni::Support::SafeYAML.load_stream_file options[:yaml_file]
+                elsif options[:yaml_string]
+                    Arachni::Support::SafeYAML.load_stream options[:yaml_string]
+                else
+                    []
+                end
+
+                feed = documents.flat_map do |document|
+                    document.is_a?( Array ) ? document : [document]
+                end.compact
+
+                if feed.any? { |vector| !vector.is_a?( Hash ) }
                     print_bad yaml_err
                     return
                 end
-            rescue
+            rescue Arachni::Support::SafeYAML::Error
                 print_bad yaml_err
+                return
+            end
+
+            if feed.empty?
+                print_bad 'The feed is empty, bailing out.'
                 return
             end
         else

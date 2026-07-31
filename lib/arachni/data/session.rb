@@ -28,12 +28,12 @@ class Session
     def dump( directory )
         FileUtils.mkdir_p( directory )
 
-        IO.binwrite( "#{directory}/configuration", Marshal.dump( @configuration ) )
+        Support::SafeData.write( "#{directory}/configuration", @configuration )
     end
 
     def self.load( directory )
         session = new
-        session.configuration.merge! Marshal.load( IO.binread( "#{directory}/configuration" ) )
+        session.configuration.merge! Support::SafeData.read( "#{directory}/configuration" )
         session
     end
 
@@ -45,4 +45,3 @@ end
 
 end
 end
-

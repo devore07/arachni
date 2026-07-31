@@ -19,6 +19,9 @@ class Manager
     include Singleton
 
     RUNNER = "#{File.dirname( __FILE__ )}/executables/base.rb"
+    TERM_TIMEOUT = 2
+    KILL_TIMEOUT = 2
+    WAIT_INTERVAL = 0.05
 
     # @return   [Array<Integer>] PIDs of all running processes.
     attr_reader :pids
@@ -33,7 +36,7 @@ class Manager
     #
     # @return   [Integer]   `pid`
     def <<( pid )
-        @pids << pid
+        @pids << pid if !@pids.include?( pid )
         Process.detach pid
         pid
     end
@@ -41,24 +44,20 @@ class Manager
     # @param    [Integer]   pid
     #   PID of the process to kill.
     def kill( pid )
-        Timeout.timeout 10 do
-            while sleep 0.1 do
-                begin
-                    Process.kill( Arachni.windows? ? 'KILL' : 'TERM', pid )
+        pid = Integer( pid )
+        return false if pid == Process.pid
+        return stopped( pid ) if !alive?( pid )
 
-                # Either kill was successful or we don't have enough perms or
-                # we hit a reused PID for someone else's process, either way,
-                # consider the process gone.
-                rescue Errno::ESRCH, Errno::EPERM,
-                    # Don't kill ourselves.
-                    SignalException
+        signal = Arachni.windows? ? 'KILL' : 'TERM'
+        return false if !signal_process( signal, pid )
+        return stopped( pid ) if wait_until_stopped( pid, TERM_TIMEOUT )
 
-                    @pids.delete pid
-                    return
-                end
-            end
-        end
-    rescue Timeout::Error
+        return false if !signal_process( 'KILL', pid )
+        return stopped( pid ) if wait_until_stopped( pid, KILL_TIMEOUT )
+
+        false
+    ensure
+        @pids.delete pid if defined?( pid ) && !alive?( pid )
     end
 
     # @param    [Integer]   pid
@@ -83,20 +82,27 @@ class Manager
             end
         end
 
-        !!(Process.kill( 0, pid ) rescue false)
+        Process.kill( 0, pid )
+        true
+    rescue Errno::ESRCH
+        false
+    rescue Errno::EPERM
+        true
     end
 
     # @param    [Array<Integer>]   pids
     #   PIDs of the process to {Arachni::Processes::Manager#kill}.
     def kill_many( pids )
-        pids.each { |pid| kill pid }
+        pids.map { |pid| kill pid }.all?
     end
 
     # Kills all {#pids processes}.
-    def killall
-        kill_many @pids.dup
-        @pids.clear
+    def stop_all
+        kill_many( @pids.dup ).tap do
+            @pids.delete_if { |pid| !alive?( pid ) }
+        end
     end
+    alias :killall :stop_all
 
     # Stops the Reactor.
     def kill_reactor
@@ -160,10 +166,10 @@ class Manager
         # considered local, in this case though they're necessary to provide
         # the same environment the processes.
         arachni_options[:paths] = Options.paths.to_h
-        encoded_arachni_options = Base64.strict_encode64( Marshal.dump( arachni_options ) )
+        encoded_arachni_options = encode_handoff arachni_options
 
         executable      = "#{Options.paths.executables}/#{executable}.rb"
-        encoded_options = Base64.strict_encode64( Marshal.dump( options ) )
+        encoded_options = encode_handoff options
         argv            = [executable, encoded_options]
 
         # Process.fork is faster, less stressful to the CPU and lets the parent
@@ -219,6 +225,39 @@ class Manager
 
         self << pid
         pid
+    end
+
+    private
+
+    def encode_handoff( data )
+        Support::Secrets.without_remembering do
+            Base64.strict_encode64(
+                Support::SafeData.dump( Support::Secrets.protect( data ) )
+            )
+        end
+    end
+
+    def signal_process( signal, pid )
+        Process.kill( signal, pid )
+        true
+    rescue Errno::ESRCH
+        true
+    rescue Errno::EPERM
+        false
+    end
+
+    def wait_until_stopped( pid, seconds )
+        deadline = Process.clock_gettime( Process::CLOCK_MONOTONIC ) + seconds
+        while alive?( pid ) &&
+            Process.clock_gettime( Process::CLOCK_MONOTONIC ) < deadline
+            sleep WAIT_INTERVAL
+        end
+        !alive?( pid )
+    end
+
+    def stopped( pid )
+        @pids.delete pid
+        true
     end
 
     def self.method_missing( sym, *args, &block )

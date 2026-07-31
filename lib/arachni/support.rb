@@ -10,6 +10,9 @@ module Arachni::Support
 end
 
 lib = Arachni::Options.paths.support
+require lib + 'safe_yaml'
+require lib + 'secrets'
+require lib + 'safe_data'
 require lib + 'mixins'
 require lib + 'buffer'
 require lib + 'cache'

@@ -51,7 +51,7 @@ class Arachni::Plugins::ContentTypes < Arachni::Plugin::Base
     end
 
     def log?( response )
-        @exclude ||= Regexp.new( options[:exclude] )
+        @exclude ||= Arachni::Support::SafeRegexp.compile options[:exclude]
         options[:exclude].empty? ||
             !response.headers.content_type.to_s.match( @exclude )
     end

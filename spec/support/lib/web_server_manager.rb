@@ -34,11 +34,10 @@ class WebServerManager
     def spawn( name, port = nil )
         server_info        = data_for( name )
         server_info[:port] = port if port
-        server_info[:pid]  = Process.spawn(
+        server_info[:pid]  = Arachni::Processes::Manager << Process.spawn(
             RbConfig.ruby, server_info[:path], '-p', server_info[:port].to_s,
             '-o', address_for( name )
         )
-        Process.detach server_info[:pid]
 
         begin
             Timeout::timeout( 30 ) { sleep 0.1 while !up?( name ) }
@@ -76,10 +75,11 @@ class WebServerManager
         r
     end
 
-    def killall
+    def stop_all
         @servers.keys.each { |name| kill name }
         nil
     end
+    alias :killall :stop_all
 
     def up?( name )
         Typhoeus.get(

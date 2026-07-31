@@ -59,8 +59,21 @@ class RSA_AES_CBC
         primitives['key'] = rsa.public_encrypt( key )
         primitives['iv']  = rsa.public_encrypt( iv )
 
-        # serialize everything and base64 encode it
-        Base64.encode64( primitives.to_yaml )
+        # Serialize everything and base64 encode it.
+        if primitives.values.any? {
+            |value| value.bytesize > Arachni::Support::SafeYAML::MAX_SCALAR_BYTES
+        }
+            fail Arachni::Support::SafeYAML::Error,
+                 'Encrypted data envelope exceeds the supported limit.'
+        end
+
+        serialized = primitives.to_yaml
+        if serialized.bytesize > Arachni::Support::SafeYAML::MAX_BYTES
+            fail Arachni::Support::SafeYAML::Error,
+                 'Encrypted data envelope exceeds the supported limit.'
+        end
+
+        Base64.encode64 serialized
     end
 
     # Decrypts data.
@@ -76,8 +89,20 @@ class RSA_AES_CBC
         aes = OpenSSL::Cipher::Cipher.new( 'aes-256-cbc' )
         aes.decrypt
 
-        # unencode and unserialize to get the primitives and ciphertext
-        primitives = YAML::load( Base64.decode64( data ) )
+        # Decode only bounded primitive values; never instantiate YAML objects.
+        encoded = data.to_s
+        if encoded.bytesize > Arachni::Support::SafeYAML::MAX_BYTES * 2 ||
+            !encoded.match?( /\A[A-Za-z0-9+\/=\r\n]+\z/ )
+            fail Arachni::Support::SafeYAML::Error, 'Invalid encrypted data envelope.'
+        end
+
+        serialized = Base64.strict_decode64 encoded.gsub( /[\r\n]/, '' )
+        primitives = Arachni::Support::SafeYAML.load serialized
+        if !primitives.is_a?( Hash ) ||
+            primitives.keys.sort != %w(ciphertext iv key) ||
+            primitives.values.any? { |value| !value.is_a?( String ) }
+            fail Arachni::Support::SafeYAML::Error, 'Invalid encrypted data envelope.'
+        end
 
         aes.key = rsa.private_decrypt( primitives['key'] )
         aes.iv  = rsa.private_decrypt( primitives['iv'] )
@@ -86,6 +111,8 @@ class RSA_AES_CBC
         plaintext << aes.final
 
         plaintext
+    rescue ArgumentError
+        fail Arachni::Support::SafeYAML::Error, 'Invalid encrypted data envelope.'
     end
 
 end

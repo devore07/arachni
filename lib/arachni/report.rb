@@ -74,7 +74,15 @@ class Report
     #
     # @return   [Hash]
     def options=( options )
-        @options = prepare_options( options )
+        @options = Support::Secrets.redact prepare_options( options )
+    end
+
+    def sitemap=( sitemap )
+        @sitemap = Support::Secrets.redact( sitemap || {} )
+    end
+
+    def plugins=( plugins )
+        @plugins = Support::Secrets.redact( plugins || {} )
     end
 
     # @param    [Array<Issue>]  issues
@@ -198,7 +206,7 @@ class Report
             h[:plugins][plugin][:options] = data[:options].map(&:to_h)
         end
 
-        h#.recode
+        Support::Secrets.redact h
     end
     alias :to_hash :to_h
 
@@ -214,7 +222,7 @@ class Report
         by_check = Hash.new(0)
         @issues.each { |_, issue| by_check[issue.check[:shortname]] += 1 }
 
-        {
+        Support::Secrets.redact({
             version:         @version,
             seed:            @seed,
             url:             url,
@@ -230,7 +238,7 @@ class Report
             start_datetime:  @start_datetime.to_s,
             finish_datetime: @finish_datetime.to_s,
             delta_time:      delta_time
-        }
+        })
     end
 
     # @return   [Hash]
@@ -255,7 +263,7 @@ class Report
         data['issues']          = data['issues'].values.map(&:to_rpc_data)
         data['start_datetime']  = data['start_datetime'].to_s
         data['finish_datetime'] = data['finish_datetime'].to_s
-        data
+        Support::Secrets.redact data
     end
 
     # @param    [Hash]  data    {#to_rpc_data}

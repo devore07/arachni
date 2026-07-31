@@ -14,7 +14,7 @@ class Glob
 
     def self.to_regexp( glob )
         escaped = Regexp.escape( glob ).gsub( '\*', '.*?' )
-        Regexp.new( "^#{escaped}$", Regexp::IGNORECASE )
+        SafeRegexp.compile( "^#{escaped}$", Regexp::IGNORECASE )
     end
 
     attr_reader :regexp

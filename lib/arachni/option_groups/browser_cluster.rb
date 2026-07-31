@@ -106,9 +106,9 @@ class BrowserCluster < Arachni::OptionGroup
         return @wait_for_elements = defaults[:wait_for_elements].dup if !rules
 
         @wait_for_elements = rules.inject({}) do |h, (regexp, value)|
-            regexp = regexp.is_a?( Regexp ) ?
-                regexp :
-                Regexp.new( regexp.to_s, Regexp::IGNORECASE )
+            regexp = Arachni::Support::SafeRegexp.compile(
+                regexp, Regexp::IGNORECASE
+            )
             h.merge!( regexp => value )
             h
         end

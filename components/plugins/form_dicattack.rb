@@ -19,7 +19,7 @@ class Arachni::Plugins::FormDicattack < Arachni::Plugin::Base
         @user_field   = options[:username_field]
         @passwd_field = options[:password_field]
 
-        @verifier = Regexp.new( options[:login_verifier] )
+        @verifier = Arachni::Support::SafeRegexp.compile options[:login_verifier]
 
         @found = false
 

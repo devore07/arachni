@@ -36,8 +36,10 @@ describe Arachni::State::Options do
             Arachni::Options.datastore.my_custom_option = 'my value'
             subject.dump( dump_directory )
 
-            expect(Arachni::Options.load( "#{dump_directory}/options" ).
-                datastore.my_custom_option).to eq('my value')
+            options = Arachni::Support::SafeData.read(
+                "#{dump_directory}/options"
+            )
+            expect(options['datastore']['my_custom_option']).to eq('my value')
         end
     end
 

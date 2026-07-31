@@ -82,7 +82,7 @@ class Plugins
                 result_directory = "#{directory}/#{type}/"
                 FileUtils.mkdir_p( result_directory )
 
-                IO.binwrite( "#{result_directory}/#{plugin}", Marshal.dump( data ) )
+                Support::SafeData.write( "#{result_directory}/#{plugin}", data )
             end
         end
     end
@@ -93,7 +93,7 @@ class Plugins
         %w(results).each do |type|
             Dir["#{directory}/#{type}/*"].each do |plugin_directory|
                 plugin = File.basename( plugin_directory ).to_sym
-                plugins.send(type)[plugin] = Marshal.load( IO.binread( plugin_directory ) )
+                plugins.send(type)[plugin] = Support::SafeData.read( plugin_directory )
             end
         end
 

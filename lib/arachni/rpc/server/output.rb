@@ -82,8 +82,13 @@ module Output
 
     def push_to_output_buffer( msg )
         return if !@@reroute_to_file
+        msg = Support::Secrets.redact msg
 
-        File.open( @@reroute_to_file, 'a+' ) do |f|
+        File.open(
+            @@reroute_to_file,
+            File::RDWR | File::CREAT | File::APPEND,
+            0600
+        ) do |f|
             type = msg.keys[0]
             str  = msg.values[0]
 

@@ -43,11 +43,18 @@ class Base < Server
             host:       options.rpc.server_address,
             port:       options.rpc.server_port,
             socket:     options.rpc.server_socket,
-            token:      token,
+            token:      Support::Secrets.resolve( token ),
             ssl_ca:     options.rpc.ssl_ca,
-            ssl_pkey:   options.rpc.server_ssl_private_key,
+            ssl_pkey:   Support::Secrets.resolve(
+                options.rpc.server_ssl_private_key
+            ),
             ssl_cert:   options.rpc.server_ssl_certificate
         )
+
+        formatter = logger.formatter || Logger::Formatter.new
+        logger.formatter = proc do |*arguments|
+            Support::Secrets.redact formatter.call( *arguments )
+        end
     end
 
     def start

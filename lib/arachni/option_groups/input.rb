@@ -107,7 +107,14 @@ class Input < Arachni::OptionGroup
     # @param    [String]    location
     #   Location of a YAML file used to fill in {#values}.
     def update_values_from_file( location )
-        @values.merge!( format_values( YAML.load_file( location ) ) )
+        values = Arachni::Support::SafeYAML.load_file location
+        if !values.is_a?( Hash ) ||
+            values.any? { |pattern, value| !pattern.is_a?( String ) || !value.is_a?( String ) }
+            fail Arachni::Support::SafeYAML::Error,
+                 'Input values must contain a mapping of pattern strings to value strings.'
+        end
+
+        @values.merge! format_values( values )
     end
 
     # @return   [Bool]
@@ -137,9 +144,9 @@ class Input < Arachni::OptionGroup
         return if !values
 
         values.inject({}) do |h, (regexp, value)|
-            regexp = regexp.is_a?( Regexp ) ?
-                regexp :
-                Regexp.new( regexp.to_s, Regexp::IGNORECASE )
+            regexp = Arachni::Support::SafeRegexp.compile(
+                regexp, Regexp::IGNORECASE
+            )
             h.merge!( regexp => value )
             h
         end

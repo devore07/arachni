@@ -379,7 +379,7 @@ describe Arachni::Issue do
             issue_h[:referring_page][:dom][:execution_flow_sinks] =
                 issue_h[:referring_page][:dom][:execution_flow_sinks].map(&:to_h)
 
-            expect(issue_h).to eq({
+            expect(issue_h).to eq(Arachni::Support::Secrets.redact({
                 name:            "Check name \u2713",
                 description:     'Issue description',
                 vector:          issue.vector.to_h.merge(
@@ -420,7 +420,7 @@ describe Arachni::Issue do
                 request:         issue.request.to_h,
                 cwe:             1,
                 cwe_url:         'http://cwe.mitre.org/data/definitions/1.html'
-            })
+            }))
         end
     end
 

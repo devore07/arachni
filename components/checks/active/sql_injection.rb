@@ -32,8 +32,15 @@ class Arachni::Checks::SqlInjection < Arachni::Check::Base
 
             @error_signatures[platform] ||= []
 
-            YAML.load_file( file ).each do |substring, pattern|
-                regexp = Regexp.new( pattern )
+            signatures = Arachni::Support::SafeYAML.load_file file
+            if !signatures.is_a?( Hash ) ||
+                signatures.any? { |substring, pattern| !substring.is_a?( String ) || !pattern.is_a?( String ) }
+                fail Arachni::Support::SafeYAML::Error,
+                     'SQL error signatures must map strings to regular expressions.'
+            end
+
+            signatures.each do |substring, pattern|
+                regexp = Arachni::Support::SafeRegexp.compile pattern
 
                 @error_signatures[platform] << proc do |response|
                     next if !response.body.include?( substring )

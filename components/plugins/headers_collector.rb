@@ -13,11 +13,13 @@ class Arachni::Plugins::HeadersCollector < Arachni::Plugin::Base
 
     def prepare
         if options[:include]
-            @include_pattern = Regexp.new( options[:include] )
+            @include_pattern =
+                Arachni::Support::SafeRegexp.compile( options[:include] )
         end
 
         if options[:exclude]
-            @exclude_pattern = Regexp.new( options[:exclude] )
+            @exclude_pattern =
+                Arachni::Support::SafeRegexp.compile( options[:exclude] )
         end
 
         @headers_per_url = Hash.new do |h, url|

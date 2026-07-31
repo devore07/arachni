@@ -83,5 +83,14 @@ class RPC < Arachni::OptionGroup
         server_port:          7331
     )
 
+    %i[server_ssl_private_key client_ssl_private_key].each do |attribute|
+        define_method "#{attribute}=" do |value|
+            instance_variable_set(
+                "@#{attribute}",
+                Arachni::Support::Secrets.reference( value )
+            )
+        end
+    end
+
 end
 end

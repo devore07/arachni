@@ -149,7 +149,7 @@ describe Arachni::Data::Framework do
             subject.sitemap[page.url] = page.code
             subject.dump( dump_directory )
 
-            expect(Marshal.load( IO.read( "#{dump_directory}/sitemap" ) )).to eq({
+            expect(Arachni::Support::SafeData.read( "#{dump_directory}/sitemap" )).to eq({
                 page.url => page.code
             })
         end
@@ -166,7 +166,9 @@ describe Arachni::Data::Framework do
 
             pages = []
             Dir["#{dump_directory}/page_queue/*"].each do |page_file|
-                pages << subject.page_queue.unserialize( IO.binread( page_file ) )
+                pages << Arachni::Page.from_rpc_data(
+                    Arachni::Support::SafeData.read( page_file )
+                )
             end
             expect(pages).to eq([page, page])
         end
@@ -178,7 +180,11 @@ describe Arachni::Data::Framework do
 
             subject.dump( dump_directory )
 
-            expect(Marshal.load( IO.read( "#{dump_directory}/page_queue_total_size" ) )).to eq(2)
+            expect(
+                Arachni::Support::SafeData.read(
+                    "#{dump_directory}/page_queue_total_size"
+                )
+            ).to eq(2)
         end
 
         it 'stores #url_queue to disk' do
@@ -187,7 +193,9 @@ describe Arachni::Data::Framework do
 
             subject.dump( dump_directory )
 
-            expect(Marshal.load( IO.read( "#{dump_directory}/url_queue" ) )).to eq([url, url])
+            expect(
+                Arachni::Support::SafeData.read( "#{dump_directory}/url_queue" )
+            ).to eq([url, url])
         end
 
         it 'stores #url_queue_total_size to disk' do
@@ -197,7 +205,11 @@ describe Arachni::Data::Framework do
 
             subject.dump( dump_directory )
 
-            expect(Marshal.load( IO.read( "#{dump_directory}/url_queue_total_size" ) )).to eq(2)
+            expect(
+                Arachni::Support::SafeData.read(
+                    "#{dump_directory}/url_queue_total_size"
+                )
+            ).to eq(2)
         end
     end
 

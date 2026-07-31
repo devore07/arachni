@@ -7,6 +7,7 @@
 =end
 
 def reset_options
+    Arachni::Support::Secrets.clear
     opts = Arachni::Options.instance
     opts.reset
     opts.rpc.server_address = '127.0.0.1'
@@ -15,7 +16,8 @@ def reset_options
     opts.paths.plugins        = fixtures_path + 'plugins/'
     opts.paths.checks         = fixtures_path + 'checks/'
     opts.paths.fingerprinters = fixtures_path + 'fingerprinters/'
-    opts.paths.logs           = spec_path + 'support/logs/'
+    opts.paths.logs           = "#{Dir.tmpdir}/arachni-spec-logs/"
+    FileUtils.mkdir_p opts.paths.logs
 
     opts
 end
@@ -27,10 +29,9 @@ def reset_all
     Arachni::HTTP::Client.reset
 end
 
-def killall
-    instance_killall
-    dispatcher_killall
-    web_server_killall
-    process_killall
-    # process_kill_reactor
+def cleanup_owned_processes
+    Arachni::Processes::Instances.stop_all
+    Arachni::Processes::Dispatchers.stop_all
+    web_server_manager.stop_all
+    Arachni::Processes::Manager.stop_all
 end

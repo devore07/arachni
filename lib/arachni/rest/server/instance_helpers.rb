@@ -25,7 +25,7 @@ module InstanceHelpers
         session.delete id
 
         halt 500,
-             json(
+             safe_json(
                  error:     "#{e.class}: #{e}",
                  backtrace: e.backtrace
              )

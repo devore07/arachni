@@ -444,8 +444,9 @@ module Utilities
     end
 
     def regexp_array_match( regexps, str )
-        regexps = [regexps].flatten.compact.
-            map { |s| s.is_a?( Regexp ) ? s : Regexp.new( s.to_s ) }
+        regexps = [regexps].flatten.compact.map do |regexp|
+            Arachni::Support::SafeRegexp.compile regexp
+        end
         return true if regexps.empty?
 
         cnt = 0

@@ -22,11 +22,16 @@ class Options
 
     def dump( directory )
         FileUtils.mkdir_p( directory )
-        Arachni::Options.save( "#{directory}/options" )
+        Support::SafeData.write(
+            "#{directory}/options",
+            Arachni::Options.to_rpc_data
+        )
     end
 
     def self.load( directory )
-        Arachni::Options.load( "#{directory}/options" )
+        Arachni::Options.update(
+            Support::SafeData.read( "#{directory}/options" )
+        )
         new
     end
 

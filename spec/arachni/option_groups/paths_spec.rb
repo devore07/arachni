@@ -6,15 +6,25 @@ describe Arachni::OptionGroups::Paths do
         @created_resources = []
     end
 
+    before :each do
+        @previous_logdir = ENV['ARACHNI_FRAMEWORK_LOGDIR']
+    end
+
     after :each do
-        ENV['ARACHNI_FRAMEWORK_LOGDIR'] = nil
+        if @previous_logdir
+            ENV['ARACHNI_FRAMEWORK_LOGDIR'] = @previous_logdir
+        else
+            ENV.delete 'ARACHNI_FRAMEWORK_LOGDIR'
+        end
+
+        described_class.clear_config_cache
 
         (@created_resources + [paths_config_file]).each do |r|
             FileUtils.rm_rf r
         end
     end
 
-    let(:paths_config_file) { "#{Arachni::Options.paths.tmpdir}/paths-#{Process.pid}.yml" }
+    let(:paths_config_file) { "#{Dir.tmpdir}/paths-#{Process.pid}.yml" }
 
     %w(root arachni components logs checks reporters plugins services
         path_extractors fingerprinters lib support mixins snapshots).each do |method|
@@ -103,8 +113,8 @@ describe Arachni::OptionGroups::Paths do
 
         it 'expands ~ to $HOME', if: !Arachni.windows? do
             yaml = {
-                'stuff' => {
-                    'blah' => "~/foo-#{Process.pid}/"
+                'framework' => {
+                    'logs' => "~/foo-#{Process.pid}/"
                 }
             }.to_yaml
 
@@ -112,16 +122,16 @@ describe Arachni::OptionGroups::Paths do
             IO.write( described_class.paths_config_file, yaml )
             described_class.clear_config_cache
 
-            @created_resources << described_class.config['stuff']['blah']
+            @created_resources << described_class.config['framework']['logs']
 
-            expect(described_class.config['stuff']['blah']).to eq("#{ENV['HOME']}/foo-#{Process.pid}/")
+            expect(described_class.config['framework']['logs']).to eq("#{ENV['HOME']}/foo-#{Process.pid}/")
         end
 
         it 'appends / to paths' do
             dir = "#{Dir.tmpdir}/foo-#{Process.pid}"
             yaml = {
-                'stuff' => {
-                    'blah' => dir
+                'framework' => {
+                    'logs' => dir
                 }
             }.to_yaml
 
@@ -129,16 +139,16 @@ describe Arachni::OptionGroups::Paths do
             IO.write( described_class.paths_config_file, yaml )
             described_class.clear_config_cache
 
-            @created_resources << described_class.config['stuff']['blah']
+            @created_resources << described_class.config['framework']['logs']
 
-            expect(described_class.config['stuff']['blah']).to eq("#{dir}/")
+            expect(described_class.config['framework']['logs']).to eq("#{dir}/")
         end
 
         it 'creates the given directories' do
             dir = "#{Dir.tmpdir}/foo/stuff-#{Process.pid}"
             yaml = {
-                'stuff' => {
-                    'blah' => dir
+                'framework' => {
+                    'logs' => dir
                 }
             }.to_yaml
 
@@ -151,6 +161,19 @@ describe Arachni::OptionGroups::Paths do
             expect(File.exist?( dir )).to be_falsey
             described_class.config
             expect(File.exist?( dir )).to be_truthy
+        end
+
+        it 'rejects values outside the path schema' do
+            yaml = { 'framework' => { 'unknown' => '/tmp/nope' } }.to_yaml
+
+            allow(described_class).to receive(:paths_config_file) { paths_config_file }
+            IO.write described_class.paths_config_file, yaml
+            described_class.clear_config_cache
+
+            expect {
+                described_class.config
+            }.to raise_error Arachni::Support::SafeYAML::Error,
+                             /Unknown path configuration value/
         end
     end
 

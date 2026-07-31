@@ -36,16 +36,25 @@ class RPC
     def dump( directory )
         FileUtils.mkdir_p( directory )
 
-        %w(distributed_pages distributed_elements).each do |attribute|
-            IO.binwrite( "#{directory}/#{attribute}", Marshal.dump( send(attribute) ) )
-        end
+        Support::SafeData.write(
+            "#{directory}/distributed_pages",
+            distributed_pages.collection.to_a
+        )
+        Support::SafeData.write(
+            "#{directory}/distributed_elements",
+            distributed_elements.to_a
+        )
     end
 
     def self.load( directory )
         rpc = new
 
-        rpc.distributed_elements.merge Marshal.load( IO.binread( "#{directory}/distributed_elements" ) )
-        rpc.distributed_pages.merge Marshal.load( IO.binread( "#{directory}/distributed_pages" ) )
+        rpc.distributed_elements.merge(
+            Support::SafeData.read( "#{directory}/distributed_elements" )
+        )
+        rpc.distributed_pages.collection.merge(
+            Support::SafeData.read( "#{directory}/distributed_pages" )
+        )
 
         rpc
     end
@@ -60,4 +69,3 @@ end
 end
 end
 end
-

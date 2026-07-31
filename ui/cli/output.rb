@@ -74,7 +74,11 @@ module Output
     def error_log_fd
         return @@error_fd if @@error_fd
 
-        @@error_fd = File.open( error_logfile, 'a' )
+        @@error_fd = File.open(
+            error_logfile,
+            File::WRONLY | File::CREAT | File::APPEND,
+            0600
+        )
         @@error_fd.sync = true
 
         Kernel.at_exit do
@@ -119,6 +123,7 @@ module Output
     # @param    [String]    str
     def log_error( str = '' )
         return if !error_log_fd
+        str = Support::Secrets.redact( str.to_s )
 
         if !@@error_log_written_env
             @@error_log_written_env = true
@@ -129,18 +134,14 @@ module Output
             end
 
             begin
-                h = {}
-                ENV.each { |k, v| h[k] = v }
+                options = Support::Secrets.redact(
+                    Arachni::Options.to_rpc_data
+                ).to_yaml
 
-                options = Arachni::Options.to_rpc_data
-                if options['http']['authentication_username']
-                    options['http']['authentication_username'] = '*****'
-                    options['http']['authentication_password'] =
-                        options['http']['authentication_username']
-                end
-                options = options.to_yaml
-
-                ['ENV:', h.to_yaml, '-' * 80, 'OPTIONS:', options].each do |s|
+                [
+                    'ENV keys:', ENV.keys.sort.to_yaml,
+                    '-' * 80, 'OPTIONS:', options
+                ].each do |s|
                     error_log_fd.puts s
                     @@error_buffer += s.split("\n")
                 end
@@ -299,7 +300,7 @@ module Output
 
         # We may get IO errors...freaky stuff...
         begin
-            puts str
+            puts Support::Secrets.redact( str.to_s )
         rescue
         end
     end
@@ -422,6 +423,7 @@ module Output
 
         str = intercept_print_message( string )
         str = add_resource_usage_statistics( str ) if Arachni.profile?
+        str = Support::Secrets.redact( str.to_s )
 
         # We may get IO errors...freaky stuff...
         begin

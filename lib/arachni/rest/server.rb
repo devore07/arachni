@@ -70,16 +70,22 @@ class Server < Sinatra::Base
         def h( text )
             Rack::Utils.escape_html( text )
         end
+
+        def safe_json( object )
+            json Support::Secrets.redact( object )
+        end
     end
 
     # List scans.
     get '/scans' do
-        json instances.keys.inject({}){ |h, k| h.merge! k => {}}
+        safe_json instances.keys.inject({}){ |h, k| h.merge! k => {}}
     end
 
     # Create
     post '/scans' do
-        options = ::JSON.load( request.body.read ) || {}
+        options = Support::Secrets.protect(
+            ::JSON.parse( request.body.read, create_additions: false ) || {}
+        )
 
         instance = Processes::Instances.spawn( fork: false )
 
@@ -88,7 +94,7 @@ class Server < Sinatra::Base
         rescue => e
             Processes::Instances.kill( instance.url )
             halt 500,
-                 json(
+                 safe_json(
                      error:     "#{e.class}: #{e}",
                      backtrace: e.backtrace
                  )
@@ -96,7 +102,7 @@ class Server < Sinatra::Base
 
         instances[instance.token] = instance
 
-        json id: instance.token
+        safe_json id: instance.token
     end
 
     # Progress
@@ -127,13 +133,13 @@ class Server < Sinatra::Base
         session[params[:id]][:seen_errors]  += data[:errors].size
         session[params[:id]][:seen_sitemap] += data[:sitemap].size
 
-        json data
+        safe_json data
     end
 
     get '/scans/:id/summary' do
         fail_if_not_exists
 
-        json scan_for( params[:id] ).progress
+        safe_json scan_for( params[:id] ).progress
     end
 
     get '/scans/:id/report.afr' do
@@ -165,13 +171,13 @@ class Server < Sinatra::Base
     put '/scans/:id/pause' do
         fail_if_not_exists
 
-        json scan_for( params[:id] ).pause
+        safe_json scan_for( params[:id] ).pause
     end
 
     put '/scans/:id/resume' do
         fail_if_not_exists
 
-        json scan_for( params[:id] ).resume
+        safe_json scan_for( params[:id] ).resume
     end
 
     # Abort/shutdown
@@ -189,25 +195,25 @@ class Server < Sinatra::Base
 
         session.delete params[:id]
 
-        json nil
+        safe_json nil
     end
 
     class <<self
         include Arachni::UI::Output
 
         def run!( options )
-            set :username, options[:username]
-            set :password, options[:password]
+            set :username, Support::Secrets.resolve( options[:username] )
+            set :password, Support::Secrets.resolve( options[:password] )
 
-            server = Puma::Server.new( self )
-            server.min_threads = 0
-            server.max_threads = 16
+            server = Puma::Server.new(
+                self, nil, min_threads: 0, max_threads: 16
+            )
 
             ssl = false
             if options[:ssl_key] && options[:ssl_certificate]
                 ctx = Puma::MiniSSL::Context.new
 
-                ctx.key  = options[:ssl_key]
+                ctx.key  = Support::Secrets.resolve( options[:ssl_key] )
                 ctx.cert = options[:ssl_certificate]
 
                 if options[:ssl_ca]

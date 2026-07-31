@@ -42,11 +42,13 @@ class Base < Client
             host:                 host,
             port:                 port.to_i,
             socket:               socket,
-            token:                token,
+            token:                Support::Secrets.resolve( token, remember: false ),
             connection_pool_size: options.rpc.connection_pool_size,
             max_retries:          options.rpc.client_max_retries,
             ssl_ca:               options.rpc.ssl_ca,
-            ssl_pkey:             options.rpc.client_ssl_private_key,
+            ssl_pkey:             Support::Secrets.resolve(
+                options.rpc.client_ssl_private_key
+            ),
             ssl_cert:             options.rpc.client_ssl_certificate
         )
     end

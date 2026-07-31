@@ -1,19 +1,19 @@
 require 'base64'
+require 'arachni'
 
-$options = Marshal.load( Base64.strict_decode64( ARGV.pop ) )
+include Arachni
 
-if !$options[:without_arachni]
-    require 'arachni'
-
-    include Arachni
-
-    Options.update Marshal.load( Base64.strict_decode64( ENV['arachni_options'] ) )
-else
-    if Gem.win_platform?
-        require 'Win32API'
-        require 'win32ole'
-    end
+def decode_handoff( encoded )
+    Support::Secrets.materialize(
+        Support::SafeData.load( Base64.strict_decode64( encoded.to_s ) )
+    )
+rescue
+    fail 'Invalid process handoff.'
 end
+
+$options = decode_handoff ARGV.pop
+
+Options.update decode_handoff( ENV.delete( 'arachni_options' ) )
 
 def ppid
     $options[:ppid]
