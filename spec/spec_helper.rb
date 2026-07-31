@@ -51,11 +51,12 @@ RSpec.configure do |config|
     end
 
     config.before( :all ) do
-        killall
+        cleanup_owned_processes
         reset_all
     end
 
-    config.after( :suite ) do
-        killall
-    end
+    config.after( :context ) { cleanup_owned_processes }
+    config.after( :suite ) { cleanup_owned_processes }
 end
+
+at_exit { cleanup_owned_processes }

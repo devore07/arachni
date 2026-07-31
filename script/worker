@@ -288,6 +288,9 @@ action_main() {
                 spec/arachni/options_spec.rb \
                 spec/arachni/plugin/manager_spec.rb
             ;;
+        a4-check)
+            bundle exec rspec spec/arachni/processes/manager_spec.rb
+            ;;
         audit|sbom|evidence-check|characterize|characterization-mutations)
             bundle exec ruby script/ci-evidence "$action"
             ;;
@@ -374,6 +377,8 @@ Commands:
            Verify and fingerprint the locked dependency and native baseline.
   unsafe-check
            Verify default denial and trusted-local opt-in for legacy paths.
+  a4-check
+           Verify process, persistence, configuration, and secret safety.
   audit    Emit the locked-graph dependency audit as JSON.
   sbom     Emit the CycloneDX 1.5 software bill of materials as JSON.
   evidence-check
@@ -404,7 +409,7 @@ case "${1:-}" in
     audit|sbom)
         run_worker "$1" "$RUNTIME_SECONDS" 0
         ;;
-    help|version|fixture|check|dependencies|unsafe-check|evidence-check|characterize|characterization-mutations)
+    help|version|fixture|check|dependencies|unsafe-check|a4-check|evidence-check|characterize|characterization-mutations)
         run_worker "$1"
         ;;
     smoke)

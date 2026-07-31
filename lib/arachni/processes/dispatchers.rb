@@ -118,11 +118,12 @@ class Dispatchers
     end
 
     # Kills all {Dispatchers #list}.
-    def killall
+    def stop_all
         @list.dup.each do |url|
             kill url
         end
     end
+    alias :killall :stop_all
 
     def self.method_missing( sym, *args, &block )
         if instance.respond_to?( sym )

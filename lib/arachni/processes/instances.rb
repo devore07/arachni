@@ -187,7 +187,7 @@ class Instances
     end
 
     # Kills all {Instances #list}.
-    def killall
+    def stop_all
         pids = []
         each do |instance|
             begin
@@ -215,6 +215,7 @@ class Instances
         @instance_connections.clear
         Manager.kill_many pids
     end
+    alias :killall :stop_all
 
     def self.method_missing( sym, *args, &block )
         if instance.respond_to?( sym )

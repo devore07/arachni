@@ -27,10 +27,9 @@ def reset_all
     Arachni::HTTP::Client.reset
 end
 
-def killall
-    instance_killall
-    dispatcher_killall
-    web_server_killall
-    process_killall
-    # process_kill_reactor
+def cleanup_owned_processes
+    Arachni::Processes::Instances.stop_all
+    Arachni::Processes::Dispatchers.stop_all
+    web_server_manager.stop_all
+    Arachni::Processes::Manager.stop_all
 end
