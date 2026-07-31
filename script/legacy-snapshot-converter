@@ -1,0 +1,45 @@
+#!/usr/bin/env ruby
+
+require 'zip'
+
+MAX_INPUT_BYTES = 64 * 1024 * 1024
+
+input, output_directory, output_name = ARGV
+if !input || !output_directory || !output_name
+    warn 'Usage: legacy-snapshot-converter INPUT OUTPUT_DIRECTORY OUTPUT_NAME'
+    exit 64
+end
+
+begin
+    input_stat = File.lstat input
+    fail 'input must be a regular file' if !input_stat.file?
+    fail 'input exceeds size limit' if input_stat.size > MAX_INPUT_BYTES
+
+    output_root = File.realpath output_directory
+    fail 'output must be a directory' if !File.directory?( output_root )
+    fail 'output name must be a basename' \
+        if output_name != File.basename( output_name ) ||
+            ['.', '..'].include?( output_name )
+
+    output = File.expand_path output_name, output_root
+    fail 'output escapes dedicated directory' \
+        if !output.start_with?( "#{output_root}/" )
+
+    Zip::File.open( input ) do |archive|
+        if archive.find_entry( 'manifest.json' )
+            fail 'input is already in the safe snapshot format'
+        end
+    end
+
+    warn(
+        'legacy-snapshot-converter: unsupported: safe conversion is unavailable ' \
+        'because the legacy format requires Ruby object deserialization'
+    )
+    exit 65
+rescue Zip::Error
+    warn 'legacy-snapshot-converter: invalid legacy archive'
+    exit 65
+rescue => e
+    warn "legacy-snapshot-converter: #{e.message.to_s.lines.first.to_s.strip[0, 160]}"
+    exit 64
+end

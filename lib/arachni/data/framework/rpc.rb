@@ -34,23 +34,25 @@ class RPC
         FileUtils.rm_rf( page_queue_directory )
         FileUtils.mkdir_p( page_queue_directory )
 
-        distributed_page_queue.buffer.each do |page|
-            IO.binwrite(
-                "#{page_queue_directory}/#{page.persistent_hash}",
-                distributed_page_queue.serialize( page )
+        pages = distributed_page_queue.buffer +
+            distributed_page_queue.disk.map do |path|
+                distributed_page_queue.unserialize( IO.binread( path ) )
+            end
+        pages.each_with_index do |page, i|
+            Support::SafeData.write(
+                "#{page_queue_directory}/#{format( '%08d', i )}",
+                Arachni::RPC::Serializer.rpc_data( page )
             )
-        end
-
-        distributed_page_queue.disk.each do |filepath|
-            FileUtils.cp filepath, "#{page_queue_directory}/"
         end
     end
 
     def self.load( directory )
         rpc = new
 
-        Dir["#{directory}/distributed_page_queue/*"].each do |page_file|
-            rpc.distributed_page_queue.disk << page_file
+        Dir["#{directory}/distributed_page_queue/*"].sort.each do |page_file|
+            rpc.distributed_page_queue << Page.from_rpc_data(
+                Support::SafeData.read( page_file )
+            )
         end
 
         rpc
@@ -65,4 +67,3 @@ end
 end
 end
 end
-

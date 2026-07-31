@@ -809,8 +809,11 @@ describe Arachni::State::Framework do
 
             subject.dump( dump_directory )
 
-            expect(Marshal.load( IO.read( "#{dump_directory}/page_queue_filter" ) ).
-                collection).to eq(Set.new([page.persistent_hash]))
+            expect(
+                Arachni::Support::SafeData.read(
+                    "#{dump_directory}/page_queue_filter"
+                ).to_set
+            ).to eq(Set.new([page.persistent_hash]))
         end
 
         it 'stores #url_queue_filter to disk' do
@@ -818,8 +821,11 @@ describe Arachni::State::Framework do
 
             subject.dump( dump_directory )
 
-            expect(Marshal.load( IO.read( "#{dump_directory}/url_queue_filter" ) ).
-                collection).to eq(Set.new([url.persistent_hash]))
+            expect(
+                Arachni::Support::SafeData.read(
+                    "#{dump_directory}/url_queue_filter"
+                ).to_set
+            ).to eq(Set.new([url.persistent_hash]))
         end
 
         it 'stores #browser_skip_states to disk' do
@@ -831,7 +837,11 @@ describe Arachni::State::Framework do
             set = Arachni::Support::LookUp::HashSet.new( hasher: :persistent_hash)
             set << stuff
 
-            expect(Marshal.load( IO.read( "#{dump_directory}/browser_skip_states" ) )).to eq(set)
+            expect(
+                Arachni::Support::SafeData.read(
+                    "#{dump_directory}/browser_skip_states"
+                ).to_set
+            ).to eq(set.collection)
         end
     end
 

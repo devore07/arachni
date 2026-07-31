@@ -32,10 +32,8 @@ describe Arachni::TrustedLocal do
         }.to raise_error described_class::Error, /Legacy profile import.*ARACHNI_TRUSTED_LOCAL_UNSAFE=1/
     end
 
-    it 'denies legacy snapshot import by default' do
-        expect {
-            Arachni::Snapshot.read_metadata @snapshot
-        }.to raise_error described_class::Error, /Legacy snapshot import.*ARACHNI_TRUSTED_LOCAL_UNSAFE=1/
+    it 'allows the safe snapshot format by default' do
+        expect(Arachni::Snapshot.load( @snapshot )).to eq(Arachni::Snapshot)
     end
 
     it 'denies code-execution plug-ins by default' do
@@ -50,7 +48,6 @@ describe Arachni::TrustedLocal do
         ENV[described_class::ENV_KEY] = '1'
 
         expect(Arachni::Options.load( @profile )).to eq(Arachni::Options.instance)
-        expect(Arachni::Snapshot.load( @snapshot )).to eq(Arachni::Snapshot)
         expect(
             @framework.plugins.load( %w(exec script login_script) )
         ).to eq(%w(exec script login_script))

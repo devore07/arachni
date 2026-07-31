@@ -44,15 +44,22 @@ describe Arachni::State::Framework::RPC do
             subject.distributed_pages << url
             subject.dump( dump_directory )
 
-            expect(Marshal.load( IO.read( "#{dump_directory}/distributed_pages" ) ).
-                collection).to eq(Set.new([url.persistent_hash]))
+            expect(
+                Arachni::Support::SafeData.read(
+                    "#{dump_directory}/distributed_pages"
+                ).to_set
+            ).to eq(Set.new([url.persistent_hash]))
         end
 
         it 'stores #distributed_elements to disk' do
             subject.distributed_elements << url.persistent_hash
             subject.dump( dump_directory )
 
-            expect(Marshal.load( IO.read( "#{dump_directory}/distributed_elements" ) )).to eq(Set.new([url.persistent_hash]))
+            expect(
+                Arachni::Support::SafeData.read(
+                    "#{dump_directory}/distributed_elements"
+                ).to_set
+            ).to eq(Set.new([url.persistent_hash]))
         end
     end
 

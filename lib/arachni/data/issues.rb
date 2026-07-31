@@ -172,21 +172,24 @@ class Issues
         FileUtils.mkdir_p( directory )
 
         @collection.each do |digest, issue|
-            IO.binwrite( "#{directory}/issue_#{digest}", Marshal.dump( issue ) )
+            Support::SafeData.write(
+                "#{directory}/issue_#{digest}",
+                Arachni::RPC::Serializer.rpc_data( issue )
+            )
         end
 
-        IO.binwrite( "#{directory}/digests", Marshal.dump( digests ) )
+        Support::SafeData.write( "#{directory}/digests", digests )
     end
 
     def self.load( directory )
         issues = new
 
         Dir["#{directory}/issue_*"].each do |issue_file|
-            issue = Marshal.load( IO.binread( issue_file ) )
+            issue = Issue.from_rpc_data( Support::SafeData.read( issue_file ) )
             issues.collection[issue.digest] = issue
         end
 
-        issues.digests.merge Marshal.load( IO.binread( "#{directory}/digests" ) )
+        issues.digests.merge Support::SafeData.read( "#{directory}/digests" )
 
         issues
     end

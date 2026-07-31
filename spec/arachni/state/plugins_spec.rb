@@ -51,7 +51,7 @@ describe Arachni::State::Plugins do
             results_file = "#{dump_directory}/runtime/distributable"
             expect(File.exists?( results_file )).to be_truthy
             expect(subject.runtime).to eq({
-                distributable: Marshal.load( IO.read( results_file ) )
+                distributable: Arachni::Support::SafeData.read( results_file )
             })
         end
     end

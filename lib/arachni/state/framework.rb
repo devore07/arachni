@@ -412,9 +412,15 @@ class Framework
         rpc.dump( "#{directory}/rpc/" )
 
         %w(element_pre_check_filter page_queue_filter url_queue_filter
-            browser_skip_states audited_page_count).each do |attribute|
-            IO.binwrite( "#{directory}/#{attribute}", Marshal.dump( send(attribute) ) )
+            browser_skip_states).each do |attribute|
+            set = send( attribute )
+            set = set.collection if set.respond_to?( :collection )
+            Support::SafeData.write( "#{directory}/#{attribute}", set.to_a )
         end
+        Support::SafeData.write(
+            "#{directory}/audited_page_count",
+            audited_page_count
+        )
     end
 
     def self.load( directory )
@@ -427,10 +433,13 @@ class Framework
             path = "#{directory}/#{attribute}"
             next if !File.exist?( path )
 
-            framework.send(attribute).merge Marshal.load( IO.binread( path ) )
+            set = framework.send( attribute )
+            set = set.collection if set.respond_to?( :collection )
+            set.merge Support::SafeData.read( path )
         end
 
-        framework.audited_page_count = Marshal.load( IO.binread( "#{directory}/audited_page_count" ) )
+        framework.audited_page_count =
+            Support::SafeData.read( "#{directory}/audited_page_count" )
         framework
     end
 

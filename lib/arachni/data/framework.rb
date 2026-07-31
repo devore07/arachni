@@ -115,21 +115,19 @@ class Framework
         FileUtils.rm_rf( page_queue_directory )
         FileUtils.mkdir_p( page_queue_directory )
 
-        page_queue.buffer.each do |page|
-            IO.binwrite(
-                "#{page_queue_directory}/#{page.persistent_hash}",
-                page_queue.serialize( page )
+        pages = page_queue.buffer +
+            page_queue.disk.map { |path| page_queue.unserialize( IO.binread( path ) ) }
+        pages.each_with_index do |page, i|
+            Support::SafeData.write(
+                "#{page_queue_directory}/#{format( '%08d', i )}",
+                Arachni::RPC::Serializer.rpc_data( page )
             )
         end
 
-        page_queue.disk.each do |filepath|
-            FileUtils.cp filepath, "#{page_queue_directory}/"
-        end
-
-        IO.binwrite( "#{directory}/url_queue", Marshal.dump( @url_queue.buffer ) )
+        Support::SafeData.write( "#{directory}/url_queue", @url_queue.buffer )
 
         %w(sitemap page_queue_total_size url_queue_total_size).each do |attribute|
-            IO.binwrite( "#{directory}/#{attribute}", Marshal.dump( send(attribute) ) )
+            Support::SafeData.write( "#{directory}/#{attribute}", send(attribute) )
         end
     end
 
@@ -137,20 +135,22 @@ class Framework
         framework = new
 
         framework.rpc = RPC.load( "#{directory}/rpc/" )
-        framework.sitemap.merge! Marshal.load( IO.binread( "#{directory}/sitemap" ) )
+        framework.sitemap.merge! Support::SafeData.read( "#{directory}/sitemap" )
 
-        Dir["#{directory}/page_queue/*"].each do |page_file|
-            framework.page_queue.disk << page_file
+        Dir["#{directory}/page_queue/*"].sort.each do |page_file|
+            framework.page_queue << Page.from_rpc_data(
+                Support::SafeData.read( page_file )
+            )
         end
 
-        Marshal.load( IO.binread( "#{directory}/url_queue" ) ).each do |url|
+        Support::SafeData.read( "#{directory}/url_queue" ).each do |url|
             framework.url_queue.buffer << url
         end
 
         framework.page_queue_total_size =
-            Marshal.load( IO.binread( "#{directory}/page_queue_total_size" ) )
+            Support::SafeData.read( "#{directory}/page_queue_total_size" )
         framework.url_queue_total_size =
-            Marshal.load( IO.binread( "#{directory}/url_queue_total_size" ) )
+            Support::SafeData.read( "#{directory}/url_queue_total_size" )
 
         framework
     end

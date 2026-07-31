@@ -34,17 +34,20 @@ class HTTP
     def dump( directory )
         FileUtils.mkdir_p( directory )
 
-        %w(headers cookie_jar).each do |attribute|
-            IO.binwrite( "#{directory}/#{attribute}", Marshal.dump( send(attribute) ) )
-        end
+        Support::SafeData.write( "#{directory}/headers", headers.to_h )
+        Support::SafeData.write(
+            "#{directory}/cookie_jar",
+            cookie_jar.cookies( true ).map(&:to_rpc_data)
+        )
     end
 
     def self.load( directory )
         http = new
 
-        %w(headers cookie_jar).each do |attribute|
-            http.send(attribute).merge! Marshal.load( IO.binread( "#{directory}/#{attribute}" ) )
-        end
+        http.headers.merge! Support::SafeData.read( "#{directory}/headers" )
+        cookies = Support::SafeData.read( "#{directory}/cookie_jar" ).
+            map { |cookie| Element::Cookie.from_rpc_data( cookie ) }
+        http.cookie_jar.update cookies
 
         http
     end
@@ -57,4 +60,3 @@ class HTTP
 end
 end
 end
-

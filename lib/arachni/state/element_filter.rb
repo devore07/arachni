@@ -34,11 +34,21 @@ class ElementFilter
     def dump( directory )
         FileUtils.mkdir_p( directory )
 
-        IO.binwrite( "#{directory}/sets", Marshal.dump( self ) )
+        Support::SafeData.write(
+            "#{directory}/sets",
+            TYPES.each_with_object({}) do |type, sets|
+                sets[type] = send(type).collection.to_a
+            end
+        )
     end
 
     def self.load( directory )
-        Marshal.load( IO.binread( "#{directory}/sets" ) )
+        sets = Support::SafeData.read( "#{directory}/sets" )
+        new.tap do |filter|
+            TYPES.each do |type|
+                filter.send(type).collection.merge sets.fetch( type )
+            end
+        end
     end
 
     def ==( other )

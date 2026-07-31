@@ -40,11 +40,15 @@ class Audit
     def dump( directory )
         FileUtils.mkdir_p( directory )
 
-        IO.binwrite( "#{directory}/set", Marshal.dump( self ) )
+        Support::SafeData.write( "#{directory}/set", collection.collection.to_a )
     end
 
     def self.load( directory )
-        Marshal.load( IO.binread( "#{directory}/set" ) )
+        new.tap do |audit|
+            audit.send( :collection ).collection.merge(
+                Support::SafeData.read( "#{directory}/set" )
+            )
+        end
     end
 
     private
