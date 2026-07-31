@@ -43,6 +43,7 @@ module Report
             options:         options,
             sitemap:         sitemap,
             issues:          runtime.data.issues.sort,
+            browser_events:  runtime.browser_events,
             policy:          runtime.policy.report,
             plugins:         @plugins.results,
             start_datetime:  @start_datetime,

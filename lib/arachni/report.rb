@@ -38,6 +38,10 @@ class Report
     #   Policy manifest, counters, and bounded admission decisions.
     attr_accessor :policy
 
+    # @return    [Array<Hash>]
+    #   Bounded, redacted browser observations.
+    attr_reader :browser_events
+
     # @return    [Time]
     #   The date and time when the scan started.
     attr_accessor :start_datetime
@@ -53,6 +57,7 @@ class Report
         @seed        ||= Arachni::Utilities.random_seed
         @plugins     ||= {}
         @policy      ||= {}
+        @browser_events ||= []
         @sitemap     ||= {}
         self.options ||= Options
         @issues      ||= {}
@@ -92,6 +97,10 @@ class Report
 
     def policy=( policy )
         @policy = Support::Secrets.redact( policy || {} )
+    end
+
+    def browser_events=( events )
+        @browser_events = Support::Secrets.redact( events || [] )
     end
 
     # @param    [Array<Issue>]  issues
@@ -205,6 +214,7 @@ class Report
             finish_datetime: @finish_datetime.to_s,
             delta_time:      delta_time,
             issues:          issues.map(&:to_h),
+            browser_events:  @browser_events,
             policy:          @policy,
             plugins:         @plugins.dup
         }
@@ -239,6 +249,7 @@ class Report
             checks:          @options[:checks],
             plugins:         @options[:plugins].keys,
             policy:          @policy,
+            browser_events:  @browser_events.size,
             issues: {
                 total:       @issues.size,
                 by_severity: by_severity,

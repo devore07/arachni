@@ -342,7 +342,28 @@ action_main() {
             bundle exec rspec \
                 spec/arachni/policy_spec.rb \
                 spec/arachni/option_groups/policy_spec.rb \
+                spec/arachni/option_groups/browser_cluster_spec.rb \
+                spec/arachni/browser/observation_spec.rb \
                 --fail-fast
+            bundle exec ruby -Ilib -r./lib/arachni -e '
+                options = Selenium::WebDriver::Chrome::Options.new
+                options.binary = "/bin/true"
+                options.add_option(
+                    "goog:loggingPrefs",
+                    { "browser" => "ALL", "performance" => "ALL" }
+                )
+                Arachni::Browser.service(
+                    driver_path: "/bin/true"
+                )
+                state = Arachni::Browser.has_executable? ?
+                    "available" : "unavailable"
+                puts "browser-selenium-api:ok capability=#{state}"
+            '
+            if grep -Eq 'instance_eval|@service|@process' lib/arachni/browser.rb; then
+                echo 'private-selenium-access:failed' >&2
+                return 1
+            fi
+            echo 'private-selenium-access:ok'
             bundle exec rspec \
                 spec/arachni/http/client_spec.rb:194:240:1294 \
                 --fail-fast

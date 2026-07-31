@@ -7,6 +7,8 @@
 =end
 
 require 'childprocess'
+require 'open3'
+require 'time'
 require 'watir'
 require_relative 'selenium/webdriver/element'
 require_relative 'selenium/webdriver/remote/typhoeus'
@@ -63,6 +65,9 @@ class Browser
         class MissingExecutable < Error
         end
 
+        class IncompatibleExecutable < Error
+        end
+
     end
 
     # How much time to wait for the PhantomJS process to spawn before respawning.
@@ -73,6 +78,7 @@ class Browser
     ELEMENT_APPEARANCE_TIMEOUT = 5
 
     ASSET_EXTENSIONS = Set.new(%w( css js jpg jpeg png gif json ))
+    BROWSER_EXECUTABLES = %w[google-chrome chromium chromium-browser].freeze
 
     INPUT_EVENTS          = Set.new([
         :change, :blur, :focus, :select, :keyup, :keypress, :keydown, :input
@@ -129,28 +135,64 @@ class Browser
     class <<self
 
         # @return   [Bool]
-        #   `true` if a supported browser is in the OS PATH, `false` otherwise.
+        #   `true` if compatible Chrome and ChromeDriver executables are
+        #   available, `false` otherwise.
         def has_executable?
-            executable
+            compatibility
             true
-        rescue Error::MissingExecutable
+        rescue Error::MissingExecutable, Error::IncompatibleExecutable
             false
         end
 
         # @return   [String]
-        #   Path to the PhantomJS executable.
+        #   Path to the ChromeDriver executable.
         def executable
-            @path ||= begin
-                path = Selenium::WebDriver::Platform.find_binary('chromedriver')
-                raise Error::MissingExecutable, 'chromedriver could not be found in PATH.' unless path
-                Selenium::WebDriver::Platform.assert_executable path
-                path
-            end
+            find_executable(
+                Options.browser_cluster.driver_path,
+                %w[chromedriver],
+                'ChromeDriver'
+            )
         end
 
-        # @ private
-        def reset
-            @path = nil
+        # @return   [String]
+        #   Path to the Chrome/Chromium executable.
+        def browser_executable
+            find_executable(
+                Options.browser_cluster.browser_path,
+                BROWSER_EXECUTABLES,
+                'Chrome/Chromium'
+            )
+        end
+
+        # @return   [Hash]
+        #   Paths and versions for a compatible browser/driver pair.
+        def compatibility
+            browser_path    = browser_executable
+            driver_path     = executable
+            browser_version = command_version browser_path
+            driver_version  = command_version driver_path
+
+            browser_major = major_version browser_version
+            driver_major  = major_version driver_version
+            if !browser_major || !driver_major || browser_major != driver_major
+                raise Error::IncompatibleExecutable,
+                    "Chrome #{browser_version.inspect} and ChromeDriver " \
+                    "#{driver_version.inspect} are incompatible."
+            end
+
+            {
+                browser_path:    browser_path.freeze,
+                browser_version: browser_version.freeze,
+                driver_path:     driver_path.freeze,
+                driver_version:  driver_version.freeze,
+                major_version:   browser_major
+            }.freeze
+        end
+
+        def service( compatibility = self.compatibility )
+            Selenium::WebDriver::Service.chrome(
+                path: compatibility[:driver_path]
+            )
         end
 
         def asset_domains
@@ -169,6 +211,48 @@ class Browser
             domain
         end
 
+        private
+
+        def find_executable( configured, candidates, label )
+            path = configured.to_s
+            if path.empty?
+                path = candidates.map do |name|
+                    Selenium::WebDriver::Platform.find_binary name
+                end.compact.first.to_s
+            end
+            if path.empty?
+                raise Error::MissingExecutable,
+                    "#{label} could not be found; configure its explicit path."
+            end
+
+            path = File.expand_path path
+            Selenium::WebDriver::Platform.assert_executable path
+            path
+        rescue Selenium::WebDriver::Error::WebDriverError, Errno::ENOENT
+            raise Error::MissingExecutable,
+                "#{label} is not executable at the configured path."
+        end
+
+        def command_version( path )
+            output, status = Timeout.timeout( 5 ) do
+                Open3.capture2e path, '--version'
+            end
+            if !status.success?
+                raise Error::IncompatibleExecutable,
+                    "Could not determine executable version for #{path}."
+            end
+
+            output.to_s.strip.byteslice( 0, 256 )
+        rescue Timeout::Error
+            raise Error::IncompatibleExecutable,
+                "Timed out determining executable version for #{path}."
+        end
+
+        def major_version( version )
+            match = version.to_s.match( /\b(\d+)(?:\.\d+)+\b/ )
+            match && match[1].to_i
+        end
+
     end
     asset_domains
 
@@ -185,6 +269,7 @@ class Browser
         super()
         @runtime = Runtime.current if defined?( Runtime )
         @options = options.dup
+        @browser_events = []
 
         @ignore_scope = options[:ignore_scope]
 
@@ -369,6 +454,9 @@ class Browser
             end
 
             javascript.set_element_ids
+            observe_browser_event :navigation, url
+            observe_page_state
+            drain_browser_logs
         end
 
         if @add_request_transitions
@@ -677,6 +765,8 @@ class Browser
                 javascript.set_element_ids
 
                 update_cookies
+                observe_page_state
+                drain_browser_logs
             end
 
             print_debug_level_2 "[done in #{transition.time}s]: #{event} (#{options}) #{locator}"
@@ -1119,13 +1209,12 @@ class Browser
             at_exit { FileUtils.rm_rf profile_directory }
         end
 
-        @selenium = Selenium::WebDriver.for(
-            :chrome,
-            capabilities: Selenium::WebDriver::Chrome::Options.new(
-                emulation: {
-                    userAgent: Arachni::Options.http.user_agent
-                },
-                args: [
+        compatibility = self.class.compatibility
+        chrome_options = Selenium::WebDriver::Chrome::Options.new(
+            emulation: {
+                userAgent: Arachni::Options.http.user_agent
+            },
+            args: [
                         '--allow-running-insecure-content',
                         '--disable-web-security',
                         '--reduce-security-for-testing',
@@ -1136,36 +1225,42 @@ class Browser
                         "--proxy-server=#{proxy_uri.host}:#{proxy_uri.port}",
                         "--buid=46464646",
                         "--headless"
-                ]
-            ),
+            ]
+        )
+        chrome_options.binary = compatibility[:browser_path]
+        chrome_options.add_option(
+            'goog:loggingPrefs',
+            { 'browser' => 'ALL', 'performance' => 'ALL' }
+        )
+
+        @selenium = Selenium::WebDriver.for(
+            :chrome,
+            options:     chrome_options,
+            service:     self.class.service( compatibility ),
             http_client: Selenium::WebDriver::Remote::Http::Typhoeus.new
         )
 
     rescue Selenium::WebDriver::Error::WebDriverError => e
-        print_error "Please ensure that chromedriver and Chrome are the same" <<
-                      " version and in your PATH."
+        print_error 'Could not start the configured compatible Chrome and ChromeDriver.'
         raise e
+    end
+
+    def browser_events
+        return @runtime.browser_events if @runtime
+
+        @browser_events.map(&:dup).freeze
     end
 
     def shutdown
         print_debug 'Shutting down...'
 
         if @selenium
-            @selenium.close
-
             print_debug_level_2 'Quiting Selenium...'
-            # So freaking hacky but @selenium.quit freezes if we don't detach first.
-            @selenium.instance_eval do
-                bridge.quit
-
-                @service.instance_eval do
-                    Process.detach @process.pid
-                    @process.stop
-                end
+            begin
+                @selenium.quit
+            rescue Errno::ECONNREFUSED,
+                Selenium::WebDriver::Error::WebDriverError
             end
-
-            @selenium.quit rescue Errno::ECONNREFUSED
-            # @selenium.quit rescue Selenium::WebDriver::Error::WebDriverError
             print_debug_level_2 '...done.'
 
         end
@@ -1195,6 +1290,182 @@ class Browser
     end
 
     private
+
+    def observe_browser_event( type, url, data = {}, options = {} )
+        if options.fetch( :consume, true ) && @runtime
+            @runtime.policy.consume!(
+                :browser_events,
+                url:    url,
+                source: "browser_#{type}"
+            )
+        end
+
+        uri = ::URI.parse( url.to_s )
+        counters = @runtime ? @runtime.policy.counters : {}
+        event = Support::Secrets.redact({
+            version:   1,
+            type:      type.to_s,
+            timestamp: event_timestamp( options[:timestamp] ),
+            url:       url.to_s,
+            data:      data,
+            context: {
+                runtime_id: @runtime && @runtime.random_seed,
+                scope: {
+                    scheme: uri && uri.scheme,
+                    host:   uri && uri.host,
+                    port:   uri && uri.port
+                },
+                budget: {
+                    name:  'browser_events',
+                    used:  counters.fetch( :browser_events, 0 ),
+                    limit: @runtime &&
+                        @runtime.options.policy.browser_event_limit
+                },
+                identity: options[:identity] || {},
+                redaction: {
+                    applied: true,
+                    version: 1
+                }
+            }
+        }).freeze
+
+        @runtime ? @runtime.record_browser_event( event ) :
+            @browser_events << event
+        event
+    rescue Policy::BudgetExceeded
+        nil
+    rescue ::URI::InvalidURIError
+        nil
+    end
+
+    def event_timestamp( milliseconds )
+        time = milliseconds ?
+            Time.at( milliseconds.to_f / 1_000 ) : Time.now
+        time.utc.iso8601( 6 )
+    end
+
+    def observe_page_state
+        current_url = dom_url
+        observe_browser_event(
+            :dom,
+            current_url,
+            { digest: javascript.dom_digest }
+        )
+
+        storage = @selenium.execute_script <<~JAVASCRIPT
+            return {
+                origin: location.origin,
+                local: Object.keys(localStorage).sort().slice(0, 100),
+                session: Object.keys(sessionStorage).sort().slice(0, 100)
+            };
+        JAVASCRIPT
+        observe_browser_event :storage, current_url, storage
+    rescue Selenium::WebDriver::Error::WebDriverError
+        nil
+    end
+
+    def drain_browser_logs
+        drain_log( :performance ) { |entry| observe_performance_log entry }
+        drain_log( :browser ) do |entry|
+            observe_browser_event(
+                :console,
+                @last_url || dom_url,
+                {
+                    level:   entry.level.to_s,
+                    message: entry.message.to_s.byteslice( 0, 4_096 )
+                },
+                timestamp: entry.timestamp
+            )
+        end
+    end
+
+    def drain_log( type )
+        @selenium.manage.logs.get( type ).each { |entry| yield entry }
+    rescue Selenium::WebDriver::Error::WebDriverError
+        nil
+    end
+
+    def observe_performance_log( entry )
+        payload = ::JSON.parse( entry.message.to_s )
+        message = payload['message'] || payload
+        method  = message['method'].to_s
+        params  = message['params'] || {}
+
+        type, url, data, identity = performance_event(
+            method, params, @last_url
+        )
+        return if !type
+
+        observe_browser_event(
+            type,
+            url,
+            data,
+            identity:  identity,
+            timestamp: entry.timestamp
+        )
+    rescue ::JSON::ParserError
+        nil
+    end
+
+    def performance_event( method, params, fallback_url )
+        case method
+        when 'Network.requestWillBeSent'
+            request = params['request'] || {}
+            [
+                :request,
+                request['url'],
+                {
+                    method:        request['method'],
+                    resource_type: params['type']
+                },
+                { request_id: params['requestId'] }
+            ]
+        when 'Network.responseReceived'
+            response = params['response'] || {}
+            [
+                :response,
+                response['url'],
+                {
+                    status:        response['status'],
+                    mime_type:     response['mimeType'],
+                    resource_type: params['type']
+                },
+                { request_id: params['requestId'] }
+            ]
+        when 'Page.frameNavigated'
+            frame = params['frame'] || {}
+            [
+                :navigation,
+                frame['url'],
+                { parent_id: frame['parentId'] },
+                { frame_id: frame['id'] }
+            ]
+        when /\ANetwork\.webSocket/
+            [
+                :websocket,
+                params['url'] || fallback_url,
+                { action: method.sub( 'Network.webSocket', '' ) },
+                { request_id: params['requestId'] }
+            ]
+        when 'Target.targetCreated', 'Target.attachedToTarget'
+            target = params['targetInfo'] || {}
+            return if !target['type'].to_s.include?( 'worker' )
+
+            [
+                :worker,
+                target['url'] || fallback_url,
+                { worker_type: target['type'] },
+                { target_id: target['targetId'] }
+            ]
+        when 'Page.workerCreated', 'Page.workerDestroyed'
+            [
+                :worker,
+                params['url'] || fallback_url,
+                { action: method.sub( 'Page.worker', '' ) },
+                { worker_id: params['workerId'] }
+            ]
+        end
+    end
 
     def fill_in_form_inputs( form, inputs = nil )
         form.find_elements( :css, 'input, textarea' ).each do |input|

@@ -266,6 +266,7 @@ describe Arachni::Report do
                 finish_datetime: report.finish_datetime.to_s,
                 delta_time:      report.delta_time,
                 issues:          report.issues.map(&:to_h),
+                browser_events:  [],
                 policy:          {},
                 plugins:         {
                     plugin_name: {
