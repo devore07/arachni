@@ -340,6 +340,9 @@ action_main() {
             ;;
         a6-check)
             bundle exec rspec \
+                spec/arachni/report/artifact_spec.rb \
+                spec/arachni/reporter/base_spec.rb \
+                spec/arachni/reporter/adapter_spec.rb \
                 spec/arachni/policy_spec.rb \
                 spec/arachni/options_spec.rb \
                 spec/arachni/issue_spec.rb \

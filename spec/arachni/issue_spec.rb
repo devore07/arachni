@@ -454,7 +454,7 @@ describe Arachni::Issue do
             expect(finding).to be_frozen
             expect(data).to be_frozen
             expect(data['evidence']).to be_frozen
-            expect(data['evidence']['request']).to be_frozen
+            expect(data['evidence']['page']['request']).to be_frozen
             expect {
                 data['rule']['name'].replace 'changed'
             }.to raise_error(FrozenError)

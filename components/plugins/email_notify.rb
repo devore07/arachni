@@ -129,7 +129,7 @@ class Arachni::Plugins::EmailNotify < Arachni::Plugin::Base
                 Options::MultipleChoice.new( :report,
                     description: 'Report format to send as an attachment.',
                     default:     'afr',
-                    choices:     ['xml', 'html', 'json', 'yaml', 'marshal', 'afr', 'none']
+                    choices:     ['xml', 'html', 'json', 'yaml', 'afr', 'none']
                 )
             ]
 

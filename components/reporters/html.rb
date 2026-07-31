@@ -270,10 +270,9 @@ access unauthorized pages.
         end
 
         def issue_id( issue )
-            issue = report.issue_by_digest( issue.digest )
-
             "issues-#{'un' if issue.untrusted?}trusted-severity-" <<
-                "#{issue.severity}-#{issue.check[:shortname]}-#{issue.digest}"
+                "#{issue.severity}-#{issue.check[:shortname]}-" <<
+                issue.deduplication_key
         end
 
         def id_to_location( id )
@@ -523,7 +522,7 @@ access unauthorized pages.
             graph_data[:issues][issue.name] ||= 0
             graph_data[:issues][issue.name] += 1
 
-            graph_data[:elements][issue.vector.class.type] += 1
+            graph_data[:elements][issue.vector.type.to_sym] += 1
             total_elements += 1
 
             verification = issue.untrusted? ? 'Yes' : 'No'

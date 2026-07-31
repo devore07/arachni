@@ -7,6 +7,7 @@
 =end
 
 require_relative 'rpc/serializer'
+require_relative 'report/artifact'
 
 module Arachni
 
@@ -202,9 +203,15 @@ class Report
         afr
     end
 
+    # @return [Artifact]
+    #   Immutable canonical reporter input.
+    def artifact
+        Artifact.from_report self
+    end
+
     # @return   [Hash]
     #   Hash representation of `self`.
-    def to_h
+    def to_h( include_issues = true )
         h = {
             version:         @version,
             seed:            @seed,
@@ -213,11 +220,11 @@ class Report
             start_datetime:  @start_datetime.to_s,
             finish_datetime: @finish_datetime.to_s,
             delta_time:      delta_time,
-            issues:          issues.map(&:to_h),
             browser_events:  @browser_events,
             policy:          @policy,
             plugins:         @plugins.dup
         }
+        h[:issues] = issues.map(&:to_h) if include_issues
 
         h[:plugins].each do |plugin, data|
             next if !data[:options]

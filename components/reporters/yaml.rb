@@ -17,7 +17,7 @@ class Arachni::Reporters::YAML < Arachni::Reporter::Base
         print_status "Dumping audit results in #{outfile}."
 
         File.open( options[:outfile], 'w' ) do |f|
-            f.write( report.to_hash.to_yaml )
+            f.write artifact.to_h.to_yaml
         end
 
         print_status 'Done!'

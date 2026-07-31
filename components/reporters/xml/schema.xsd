@@ -4,17 +4,15 @@
     <xs:element name="report">
         <xs:complexType>
             <xs:all>
+                <xs:element name="artifact_type" type="xs:string"/>
+                <xs:element name="schema_version" type="xs:integer"/>
                 <xs:element name="version" type="xs:string"/>
                 <xs:element name="seed" type="xs:string"/>
                 <xs:element name="start_datetime" type="xs:dateTime" />
                 <xs:element name="finish_datetime" type="xs:dateTime"/>
                 <xs:element name="sitemap" type="sitemap"/>
 
-                <!--
-                    Dumped profile, save it as a YAML file and use it as a
-                    scan profile via whatever interface you want or parse it
-                    into a Hash and use it to configure Arachni over RPC.
-                -->
+                <!-- Redacted output-only scan options. -->
                 <xs:element name="options" type="xs:string" />
                 <xs:element name="issues" type="issues"/>
                 <xs:element name="plugins" type="plugins"/>
@@ -404,12 +402,16 @@
 
     <xs:complexType name="issue">
         <xs:all>
+            <xs:element name="id" type="xs:string"/>
+            <xs:element name="deduplication_key" type="xs:string"/>
             <xs:element name="name" type="xs:string"/>
             <xs:element name="description" type="xs:string" minOccurs="0"/>
             <xs:element name="remedy_guidance" type="xs:string"
                         minOccurs="0"/>
             <xs:element name="remedy_code" type="xs:string" minOccurs="0"/>
             <xs:element name="severity" type="severity"/>
+            <xs:element name="confidence" type="xs:string"/>
+            <xs:element name="redaction_status" type="xs:string"/>
             <xs:element name="references" type="references" minOccurs="0"/>
             <xs:element name="cwe" type="xs:integer" minOccurs="0"/>
             <xs:element name="vector" type="vector"/>

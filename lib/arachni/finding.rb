@@ -19,11 +19,12 @@ class Finding
     attr_reader :deduplication_key
 
     def self.from_issue( issue )
-        issue_data = issue.to_h
         check      = issue.check || {}
         mappings   = check[:mappings] || check['mappings'] || {}
-        request    = issue_data[:request] || {}
+        page       = page_snapshot issue.page
+        request    = page['request'] || {}
         method     = request[:method] ||
+            request['method'] ||
             (issue.vector.respond_to?( :method ) ? issue.vector.method : nil)
         input_name = issue.vector.respond_to?( :affected_input_name ) ?
             issue.vector.affected_input_name : nil
@@ -41,16 +42,22 @@ class Finding
                 'id'          => check[:shortname].to_s,
                 'name'        => issue.name,
                 'version'     => check[:version].to_s,
+                'author'      => check[:author],
                 'description' => issue.description,
                 'remediation' => {
                     'guidance' => issue.remedy_guidance,
                     'code'     => issue.remedy_code
                 },
-                'references'  => issue.references,
-                'tags'        => issue.tags
+                'references'  => issue.references || {},
+                'tags'        => Array( issue.tags )
             },
             'severity'        => issue.severity.to_s,
             'confidence'      => confidence_for( issue, check ),
+            'trusted'         => issue.trusted?,
+            'platform'        => {
+                'type' => issue.platform_type,
+                'name' => issue.platform_name
+            },
             'mappings'        => {
                 'cwe'   => [issue.cwe].compact,
                 'owasp' => mapping( mappings, :owasp ),
@@ -68,11 +75,9 @@ class Finding
             'evidence'        => {
                 'proof'          => issue.proof,
                 'signature'      => issue.signature,
-                'vector'         => issue_data[:vector],
-                'request'        => request,
-                'response'       => issue_data[:response],
-                'page'           => issue_data[:page],
-                'referring_page' => issue_data[:referring_page],
+                'vector'         => issue.vector.to_h,
+                'page'           => page,
+                'referring_page' => page_snapshot( issue.referring_page ),
                 'remarks'        => issue.remarks
             },
             'replay'          => {
@@ -80,10 +85,12 @@ class Finding
                 'affected_input_name' => input_name,
                 'request'             => {
                     'method'     => operation['method'],
-                    'url'        => request[:url] || operation['url'],
-                    'headers'    => request[:headers] || {},
-                    'body'       => request[:effective_body] || request[:body],
-                    'parameters' => request[:parameters] || {}
+                    'url'        => request[:url] || request['url'] || operation['url'],
+                    'headers'    => request[:headers] || request['headers'] || {},
+                    'body'       => request[:effective_body] ||
+                        request['effective_body'] || request[:body] || request['body'],
+                    'parameters' => request[:parameters] ||
+                        request['parameters'] || {}
                 }
             },
             'redaction'       => { 'status' => 'applied' },
@@ -150,6 +157,19 @@ class Finding
         def mapping( mappings, name )
             Array( mappings[name] || mappings[name.to_s] ).
                 compact.map(&:to_s).uniq.sort
+        end
+
+        def page_snapshot( page )
+            return {} if !page
+
+            dom = page.dom.to_h
+            dom.delete :skip_states
+            {
+                'body'     => page.body,
+                'request'  => page.request && page.request.to_h,
+                'response' => page.response && page.response.to_h,
+                'dom'      => dom
+            }
         end
 
         def key_for( data )

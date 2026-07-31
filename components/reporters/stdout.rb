@@ -104,7 +104,7 @@ class Arachni::Reporters::Stdout < Arachni::Reporter::Base
             print_ok "[#{i+1}] #{issue.name} (#{trusted})"
             print_info '~~~~~~~~~~~~~~~~~~~~'
 
-            print_info "Digest:     #{issue.digest}"
+            print_info "Finding ID: #{issue.deduplication_key}"
             print_info "Severity:   #{issue.severity.to_s.capitalize}"
             print_info 'Description: '
             print_info issue.description

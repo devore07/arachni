@@ -80,6 +80,8 @@ describe Arachni::Support::Secrets do
         expect(serialized['http']['request_headers']['X-Evidence']).to eq('safe')
         expect(serialized['datastore']['username']).to include('$secret_ref')
 
+        Arachni::Runtime.current.policy.resolver =
+            ->( _ ) { ['93.184.216.34'] }
         direct_secret = 'Direct-Request-Credential-8b2d7a'
         request = Arachni::HTTP::Request.new(
             url:     'http://example.test/',

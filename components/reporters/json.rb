@@ -21,9 +21,9 @@ class Arachni::Reporters::JSON < Arachni::Reporter::Base
 
         File.open( outfile, 'w' ) do |f|
             begin
-                f.write ::JSON::pretty_generate( report.to_h )
+                f.write artifact.pretty_json
             rescue Encoding::UndefinedConversionError
-                f.write ::JSON::pretty_generate( report.to_h.recode )
+                f.write ::JSON::pretty_generate( artifact.to_h.recode )
             end
         end
 

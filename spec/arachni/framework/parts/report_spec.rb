@@ -46,7 +46,8 @@ describe Arachni::Framework::Parts::Report do
         context 'when passed a valid reporter name' do
             it 'returns the reporter as a string' do
                 json = @new_framework.report_as( :json )
-                expect(JSON.load( json )['issues'].size).to eq(@new_framework.report.issues.size)
+                expect(JSON.parse( json )['findings'].size).
+                    to eq(@new_framework.report.issues.size)
             end
 
             context 'which does not support the \'outfile\' option' do

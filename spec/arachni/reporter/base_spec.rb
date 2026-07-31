@@ -12,8 +12,14 @@ describe Arachni::Reporter::Base do
     let(:report) { @framework.report }
 
     describe '#report' do
-        it 'returns the provided report' do
-            expect(@reporters.run( :with_outfile, report ).report).to eq(report)
+        it 'exposes only the immutable canonical adapter to reporters' do
+            reporter = @reporters.run( :with_outfile, report )
+
+            expect(reporter.source_report).to eq(report)
+            expect(reporter.report).to be_an(Arachni::Reporter::Adapter)
+            expect(reporter.report.issues.map(&:deduplication_key)).to eq(
+                reporter.artifact.findings.map { |finding| finding['id'] }
+            )
         end
     end
 
@@ -67,9 +73,12 @@ describe Arachni::Reporter::Base do
             store = @framework.report
             store.plugins[:foobar] = { results: 'Blah!' }
 
-            @reporters.run( 'with_formatters', store )
-            expect(IO.read( 'with_formatters' )).to eq({ foobar: 'Blah!' }.to_s)
-            File.delete( 'with_formatters' )
+            Dir.chdir Dir.tmpdir do
+                @reporters.run( 'with_formatters', store )
+                expect(IO.read( 'with_formatters' )).
+                    to eq({ foobar: 'Blah!' }.to_s)
+                File.delete 'with_formatters'
+            end
         end
     end
 
