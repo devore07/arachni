@@ -2294,102 +2294,64 @@ describe Arachni::Browser do
             expect(described_class.asset_domains).to include Arachni::URI( @url ).domain
         end
 
-        it 'does not receive a Content-Security-Policy header' do
+        it 'preserves the Content-Security-Policy header' do
             subject.goto "#{@url}/Content-Security-Policy"
             expect(subject.response.code).to eq(200)
-            expect(subject.response.headers).not_to include 'Content-Security-Policy'
+            expect(subject.response.headers).to include 'Content-Security-Policy'
         end
 
         context 'when there is no page URL' do
-            it 'does not receive a Date header' do
+            it 'preserves the Date header' do
                 subject.watir.goto "#{@url}/Date"
                 expect(subject.response.code).to eq(200)
-                expect(subject.response.headers).not_to include 'Date'
+                expect(subject.response.headers).to include 'Date'
             end
 
-            it 'does not receive an Etag header' do
+            it 'preserves the Etag header' do
                 subject.watir.goto "#{@url}/Etag"
                 expect(subject.response.code).to eq(200)
-                expect(subject.response.headers).not_to include 'Etag'
+                expect(subject.response.headers).to include 'Etag'
             end
 
-            it 'does not receive a Cache-Control header' do
+            it 'preserves the Cache-Control header' do
                 subject.watir.goto "#{@url}/Cache-Control"
                 expect(subject.response.code).to eq(200)
-                expect(subject.response.headers).not_to include 'Cache-Control'
+                expect(subject.response.headers).to include 'Cache-Control'
             end
 
-            it 'does not receive a Last-Modified header' do
+            it 'preserves the Last-Modified header' do
                 subject.watir.goto "#{@url}/Last-Modified"
                 expect(subject.response.code).to eq(200)
-                expect(subject.response.headers).not_to include 'Last-Modified'
+                expect(subject.response.headers).to include 'Last-Modified'
             end
 
-            it 'does not send If-None-Match request headers' do
-                subject.watir.goto "#{@url}/If-None-Match"
-                expect(subject.response.code).to eq(200)
-                expect(subject.response.request.headers).not_to include 'If-None-Match'
-
-                subject.watir.goto "#{@url}/If-None-Match"
-                expect(subject.response.code).to eq(200)
-                expect(subject.response.request.headers).not_to include 'If-None-Match'
-            end
-
-            it 'does not send If-Modified-Since request headers' do
-                subject.watir.goto "#{@url}/If-Modified-Since"
-                expect(subject.response.code).to eq(200)
-                expect(subject.response.request.headers).not_to include 'If-Modified-Since'
-
-                subject.watir.goto "#{@url}/If-Modified-Since"
-                expect(subject.response.code).to eq(200)
-                expect(subject.response.request.headers).not_to include 'If-Modified-Since'
-            end
         end
 
         context 'when requesting the page URL' do
-            it 'does not receive a Date header' do
+            it 'preserves the Date header' do
                 subject.goto "#{@url}/Date"
                 expect(subject.response.code).to eq(200)
-                expect(subject.response.headers).not_to include 'Date'
+                expect(subject.response.headers).to include 'Date'
             end
 
-            it 'does not receive an Etag header' do
+            it 'preserves the Etag header' do
                 subject.goto "#{@url}/Etag"
                 expect(subject.response.code).to eq(200)
-                expect(subject.response.headers).not_to include 'Etag'
+                expect(subject.response.headers).to include 'Etag'
             end
 
-            it 'does not receive a Cache-Control header' do
+            it 'preserves the Cache-Control header' do
                 subject.goto "#{@url}/Cache-Control"
                 expect(subject.response.code).to eq(200)
-                expect(subject.response.headers).not_to include 'Cache-Control'
+                expect(subject.response.headers).to include 'Cache-Control'
             end
 
-            it 'does not receive a Last-Modified header' do
+            it 'preserves the Last-Modified header' do
                 subject.goto "#{@url}/Last-Modified"
                 expect(subject.response.code).to eq(200)
-                expect(subject.response.headers).not_to include 'Last-Modified'
+                expect(subject.response.headers).to include 'Last-Modified'
             end
 
-            it 'does not send If-None-Match request headers' do
-                subject.goto "#{@url}/If-None-Match"
-                expect(subject.response.code).to eq(200)
-                expect(subject.response.request.headers).not_to include 'If-None-Match'
-
-                subject.goto "#{@url}/If-None-Match"
-                expect(subject.response.code).to eq(200)
-                expect(subject.response.request.headers).not_to include 'If-None-Match'
-            end
-
-            it 'does not send If-Modified-Since request headers' do
-                subject.goto "#{@url}/If-Modified-Since"
-                expect(subject.response.code).to eq(200)
-                expect(subject.response.request.headers).not_to include 'If-Modified-Since'
-
-                subject.goto "#{@url}/If-Modified-Since"
-                expect(subject.response.code).to eq(200)
-                expect(subject.response.request.headers).not_to include 'If-Modified-Since'
-            end
         end
 
         context 'when requesting something other than the page URL' do

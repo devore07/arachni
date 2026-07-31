@@ -341,6 +341,7 @@ action_main() {
         a6-check)
             bundle exec rspec \
                 spec/arachni/policy_spec.rb \
+                spec/arachni/options_spec.rb \
                 spec/arachni/option_groups/policy_spec.rb \
                 spec/arachni/option_groups/browser_cluster_spec.rb \
                 spec/arachni/browser/observation_spec.rb \
@@ -355,6 +356,12 @@ action_main() {
                 Arachni::Browser.service(
                     driver_path: "/bin/true"
                 )
+                cdp = Selenium::WebDriver::DriverExtensions::HasCDP
+                raise "CDP API unavailable" if
+                    !Selenium::WebDriver::Chrome::Driver::EXTENSIONS.include?(
+                        cdp
+                    ) || !cdp.public_instance_methods( false ).
+                        include?( :execute_cdp )
                 state = Arachni::Browser.has_executable? ?
                     "available" : "unavailable"
                 puts "browser-selenium-api:ok capability=#{state}"
@@ -364,6 +371,23 @@ action_main() {
                 return 1
             fi
             echo 'private-selenium-access:ok'
+            if grep -Eiq \
+                'phantomjs|--allow-running-insecure-content|--disable-web-security|--reduce-security-for-testing|--ignore-certificate-errors|--no-sandbox' \
+                lib/arachni/browser.rb \
+                lib/arachni/browser/javascript.rb \
+                lib/arachni/browser_cluster/worker.rb \
+                lib/arachni/options.rb; then
+                echo 'legacy-browser-security:failed' >&2
+                return 1
+            fi
+            if grep -Eq \
+                "javascript\\.(inject|serve)|headers\\.delete ['\"](Cache-control|Etag|Date|Last-Modified|Content-Security-Policy)|request\\.headers\\.delete ['\"]If-(None-Match|Modified-Since)" \
+                lib/arachni/browser.rb; then
+                echo 'browser-response-mutation:failed' >&2
+                return 1
+            fi
+            echo 'legacy-browser-security:ok'
+            echo 'browser-response-mutation:ok'
             bundle exec rspec \
                 spec/arachni/http/client_spec.rb:194:240:1294 \
                 --fail-fast

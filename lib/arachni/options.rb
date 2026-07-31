@@ -47,11 +47,6 @@ class Options
         class InvalidURL < Error
         end
 
-        # Raised when a provided 'localhost' or '127.0.0.1' {Options#url= URL}.
-        #
-        # @author Tasos "Zapotek" Laskos <tasos.laskos@arachni-scanner.com>
-        class ReservedHostname < Error
-        end
     end
 
     class <<self
@@ -233,13 +228,6 @@ class Options
 
             fail Error::InvalidURL,
                  'Invalid URL argument, please provide a full absolute URL and try again.'
-
-        # PhantomJS won't proxy localhost.
-        elsif parsed.host == 'localhost' || parsed.host.start_with?( '127.' )
-
-            fail Error::ReservedHostname,
-                 "Loopback interfaces (like #{parsed.host}) are not supported," <<
-                     ' please use a different IP address or hostname.'
 
         else
 

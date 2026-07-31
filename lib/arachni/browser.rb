@@ -18,8 +18,6 @@ require_relative 'browser/javascript'
 
 module Arachni
 
-# @note Depends on PhantomJS 2.1.1.
-#
 # Real browser driver providing DOM/JS/AJAX support.
 #
 # @author Tasos "Zapotek" Laskos <tasos.laskos@arachni-scanner.com>
@@ -70,7 +68,7 @@ class Browser
 
     end
 
-    # How much time to wait for the PhantomJS process to spawn before respawning.
+    # How much time to wait for the browser process to spawn before respawning.
     BROWSER_SPAWN_TIMEOUT = 60
 
     # How much time to wait for a targeted HTML element to appear on the page
@@ -433,6 +431,9 @@ class Browser
             cookies: extra_cookies
         ) do
             print_debug_level_2 "Loading #{url} ..."
+            @javascript.instrument(
+                @preloads[url] || HTTP::Response.new( url: url )
+            )
             @selenium.navigate.to url
             print_debug_level_2 '...done.'
 
@@ -1099,14 +1100,8 @@ class Browser
             ''
         end
 
-        # The domain attribute cannot be trusted, PhantomJS thinks all cookies
-        # are for subdomains too.
-        # Do not try to hack around this because it'll be a waste of time,
-        # leading to confusion and duplicate cookies.
-        #
-        # Still, we ask Selenium for cookies instead of parsing the JS ones
-        # and merging with the HTTP cookiejar because this allows us to get
-        # a path attribute for JS cookies.
+        # Ask Selenium for cookies instead of parsing the JS ones and merging
+        # with the HTTP cookiejar so path and HttpOnly attributes are retained.
         @selenium.manage.all_cookies.map do |c|
 
             c[:httponly] = !js_cookies.include?( c[:name].to_s )
@@ -1215,15 +1210,8 @@ class Browser
                 userAgent: Arachni::Options.http.user_agent
             },
             args: [
-                        '--allow-running-insecure-content',
-                        '--disable-web-security',
-                        '--reduce-security-for-testing',
-                        '--ignore-certificate-errors',
-                        '--no-sandbox',
-                        '--disable-plugins',
                         "--user-data-dir=#{@profile_directory}",
                         "--proxy-server=#{proxy_uri.host}:#{proxy_uri.port}",
-                        "--buid=46464646",
                         "--headless"
             ]
         )
@@ -1257,6 +1245,7 @@ class Browser
         if @selenium
             print_debug_level_2 'Quiting Selenium...'
             begin
+                @javascript.clear_instrumentation if @javascript
                 @selenium.quit
             rescue Errno::ECONNREFUSED,
                 Selenium::WebDriver::Error::WebDriverError
@@ -1744,21 +1733,6 @@ EOJS
 
         print_debug_level_2 "Request: #{request.url}"
 
-        # We can't have 304 page responses in the framework, we need full request
-        # and response data, the browser cache doesn't help us here.
-        #
-        # Still, it's a nice feature to have when requesting assets or anything
-        # else.
-        if !@last_url || request.url == @last_url
-            request.headers.delete 'If-None-Match'
-            request.headers.delete 'If-Modified-Since'
-        end
-
-        if @javascript.serve( request, response )
-            print_debug_level_2 'Serving local JS.'
-            return
-        end
-
         if !request.url.include?( request_token )
             if ignore_request?( request )
                 print_debug_level_2 'Out of scope, ignoring.'
@@ -1778,9 +1752,6 @@ EOJS
         # preloaded response for it.
         if from_preloads( request, response )
             print_debug_level_2 'Resource has been preloaded.'
-
-            # There may be taints or custom JS code that need to be updated.
-            javascript.inject response
             return
         end
 
@@ -1802,22 +1773,6 @@ EOJS
     def response_handler( request, response )
         return if request.url.include?( request_token )
 
-        # Prevent PhantomJS from caching the root page, we need to have an
-        # associated response.
-        #
-        # Also don't cache when we don't have a @last_url because this could
-        # be driven directly from Selenium/Watir via a plugin and caching it
-        # can ruin the scan.
-        if !@last_url || @last_url == response.url
-            response.headers.delete 'Cache-control'
-            response.headers.delete 'Etag'
-            response.headers.delete 'Date'
-            response.headers.delete 'Last-Modified'
-        end
-
-        # Allow our own scripts to run.
-        response.headers.delete 'Content-Security-Policy'
-
         print_debug_level_2 "Got response: #{response.url}"
 
         @request_transitions.each do |transition|
@@ -1829,14 +1784,8 @@ EOJS
         # an OK response because we **do** want to be able to grab a page with
         # the out of scope URL, even if it's empty.
         # For example, unvalidated_redirect checks need this.
-        if response.code == 0
-            if enforce_scope? && response.scope.out?
-                response.code = 200
-            end
-        else
-            if javascript.inject( response )
-                print_debug_level_2 'Injected custom JS.'
-            end
+        if response.code == 0 && enforce_scope? && response.scope.out?
+            response.code = 200
         end
 
         # Don't store assets, the browsers will cache them accordingly.
@@ -2056,7 +2005,6 @@ EOJS
             destination.send "#{m}=", source.send( m )
         end
 
-        javascript.inject destination
         nil
     end
 

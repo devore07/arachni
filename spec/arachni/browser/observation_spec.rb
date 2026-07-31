@@ -129,6 +129,64 @@ describe Arachni::Browser do
             to eq(%w[dom storage])
     end
 
+    it 'preserves browser request and response metadata at the proxy boundary' do
+        browser = described_class.allocate
+        browser.instance_variable_set :@request_transitions, []
+        browser.instance_variable_set :@add_request_transitions, false
+        browser.instance_variable_set :@preloads, {}
+
+        request = Arachni::HTTP::Request.new(
+            url: 'http://example.com/',
+            headers: {
+                'If-None-Match'     => '"version"',
+                'If-Modified-Since' => 'Wed, 21 Oct 2015 07:28:00 GMT'
+            }
+        )
+        allow(request).to receive(:scope).and_return(double(in?: true))
+        allow(browser).to receive(:ignore_request?).and_return(false)
+        allow(browser).to receive(:from_preloads).and_return(false)
+        allow(browser).to receive(:capture)
+
+        expect(browser.send(
+            :request_handler, request,
+            Arachni::HTTP::Response.new( url: request.url )
+        )).
+            to be_truthy
+        expect(request.headers['If-None-Match']).to eq('"version"')
+        expect(request.headers['If-Modified-Since']).
+            to eq('Wed, 21 Oct 2015 07:28:00 GMT')
+
+        response = Arachni::HTTP::Response.new(
+            code: 200,
+            url:  request.url,
+            body: '<body>unchanged</body>',
+            headers: {
+                'Content-Type'            => 'text/html',
+                'Content-Security-Policy' => "default-src 'self'",
+                'Cache-Control'           => 'private, max-age=60',
+                'Etag'                    => '"version"',
+                'Last-Modified'           => 'Wed, 21 Oct 2015 07:28:00 GMT'
+            }
+        )
+        allow(response).to receive(:scope).
+            and_return(double(in_domain?: true, out?: false))
+        allow(browser).to receive(:request_for_asset?).and_return(false)
+        allow(browser).to receive(:enforce_scope?).and_return(false)
+        allow(browser).to receive(:whitelist_asset_domains)
+        allow(browser).to receive(:save_response)
+
+        browser.send :response_handler, request, response
+
+        expect(response.body).to eq('<body>unchanged</body>')
+        expect(response.headers['Content-Security-Policy']).
+            to eq("default-src 'self'")
+        expect(response.headers['Cache-Control']).
+            to eq('private, max-age=60')
+        expect(response.headers['Etag']).to eq('"version"')
+        expect(response.headers['Last-Modified']).
+            to eq('Wed, 21 Oct 2015 07:28:00 GMT')
+    end
+
     def performance_log( method, params )
         LogEntry.new(
             ::JSON.generate(
@@ -140,5 +198,40 @@ describe Arachni::Browser do
             nil,
             1_000
         )
+    end
+end
+
+describe Arachni::Browser::Javascript do
+    it 'uses public CDP instrumentation without changing the response' do
+        selenium = double
+        browser  = double(selenium: selenium)
+        subject  = described_class.new browser
+        response = Arachni::HTTP::Response.new(
+            url:     'http://example.com/',
+            body:    '<body>unchanged</body>',
+            headers: {
+                'Content-Security-Policy' => "default-src 'self'",
+                'Cache-Control'           => 'private, max-age=60'
+            }
+        )
+        original = response.deep_clone
+
+        expect(selenium).to receive(:execute_cdp).ordered.with(
+            'Page.addScriptToEvaluateOnNewDocument',
+            hash_including(source: include('window._arachni_js_namespace = true'))
+        ).and_return('identifier' => 'script-1')
+        expect(selenium).to receive(:execute_cdp).ordered.with(
+            'Page.removeScriptToEvaluateOnNewDocument',
+            identifier: 'script-1'
+        ).and_return({})
+        expect(selenium).to receive(:execute_cdp).ordered.with(
+            'Page.addScriptToEvaluateOnNewDocument',
+            hash_including(source: include('_arachni_js_namespaceDOMMonitor'))
+        ).and_return('identifier' => 'script-2')
+
+        expect(subject.instrument( response )).to be_truthy
+        expect(subject.instrument( response )).to be_truthy
+        expect(response.body).to eq(original.body)
+        expect(response.headers).to eq(original.headers)
     end
 end

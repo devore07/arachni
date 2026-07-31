@@ -24,10 +24,6 @@ class Javascript
     TOKEN = 'arachni_js_namespace'
 
     # @return   [String]
-    #   URL to use when requesting our custom JS scripts.
-    SCRIPT_BASE_URL = 'https://javascript.browser.arachni/'
-
-    # @return   [String]
     #   Filesystem directory containing the JS scripts.
     SCRIPT_LIBRARY  = "#{File.dirname( __FILE__ )}/javascript/scripts/"
 
@@ -111,23 +107,10 @@ class Javascript
     # @return   [Bool]
     #   `true` if there is support for our JS environment in the current page,
     #   `false` otherwise.
-    #
-    # @see #has_js_initializer?
     def supported?
-        # We won't have a response if the browser was steered towards an
-        # out-of-scope resource.
-        response = @browser.response
-        response && has_js_initializer?( response )
-    end
-
-    # @param    [HTTP::Response]    response
-    #   Response whose {HTTP::Message#body} to check.
-    #
-    # @return   [Bool]
-    #   `true` if the {HTTP::Response response} {HTTP::Message#body} contains
-    #   the code for the JS environment.
-    def has_js_initializer?( response )
-        response.body.include? js_initialization_signal
+        !!run( "return typeof window._#{token} !== 'undefined'" )
+    rescue Selenium::WebDriver::Error::WebDriverError
+        false
     end
 
     # @return   [String]
@@ -176,6 +159,7 @@ class Javascript
             end
         end
 
+        refresh
         print_debug_level_2 '...done.'
         true
     end
@@ -207,6 +191,48 @@ class Javascript
     #   Result of `script`.
     def run_without_elements( *args )
         unwrap_elements run( *args )
+    end
+
+    # Registers the scanner's JavaScript before the next document starts.
+    # Chrome evaluates this through its public DevTools interface, so target
+    # response bodies, CSP, and cache semantics remain untouched.
+    def instrument( response )
+        clear_instrumentation
+        result = @browser.selenium.execute_cdp(
+            'Page.addScriptToEvaluateOnNewDocument',
+            source: instrumentation_source( response )
+        )
+        @instrumentation_id = result['identifier'] || result[:identifier]
+        fail Error, 'Chrome did not return an instrumentation identifier.' if
+            !@instrumentation_id
+
+        true
+    end
+
+    def clear_instrumentation
+        return if !@instrumentation_id
+
+        @browser.selenium.execute_cdp(
+            'Page.removeScriptToEvaluateOnNewDocument',
+            identifier: @instrumentation_id
+        )
+        true
+    rescue Selenium::WebDriver::Error::WebDriverError
+        false
+    ensure
+        @instrumentation_id = nil
+    end
+
+    # ponytail: refresh after browser quiescence; continuous late-loaded SPA
+    # instrumentation belongs to the separately gated SPA feature work.
+    def refresh
+        return false if !supported?
+
+        run <<~JAVASCRIPT
+            #{@taint_tracer.stub.function( :update_tracers )};
+            #{@dom_monitor.stub.function( :update_trackers )};
+        JAVASCRIPT
+        true
     end
 
     def has_sinks?
@@ -304,117 +330,7 @@ class Javascript
         dom_monitor.timeouts
     end
 
-    # @param    [HTTP::Request]     request
-    #   Request to process.
-    # @param    [HTTP::Response]    response
-    #   Response to populate.
-    #
-    # @return   [Bool]
-    #   `true` if the request corresponded to a JS file and was served,
-    #   `false` otherwise.
-    #
-    # @see SCRIPT_BASE_URL
-    # @see SCRIPT_LIBRARY
-    def serve( request, response )
-        return false if !request.url.start_with?( SCRIPT_BASE_URL ) ||
-            !(script = read_script( request.parsed_url.path ))
-
-        response.code = 200
-        response.body = script
-        response.headers['content-type']   = 'text/javascript'
-        response.headers['content-length'] = script.bytesize
-        true
-    end
-
-    # @note Will update the `Content-Length` header field.
-    #
-    # @param    [HTTP::Response]    response
-    #   Installs our custom JS interfaces in the given `response`.
-    #
-    # @see SCRIPT_BASE_URL
-    # @see SCRIPT_LIBRARY
-    def inject( response )
-        # Don't intercept our own stuff!
-        return if response.url.start_with?( SCRIPT_BASE_URL )
-
-        # If it's a JS file, update our JS interfaces in case it has stuff that
-        # can be tracked.
-        #
-        # This is necessary because new files can be required dynamically.
-        if javascript?( response )
-
-            response.body.insert 0, <<-EOCODE
-                #{js_comment}
-                #{taint_tracer.stub.function( :update_tracers )};
-                #{dom_monitor.stub.function( :update_trackers )};
-            EOCODE
-            response.body << ";\n"
-
-        # Already has the JS initializer, so it's an HTML response; just update
-        # taints and custom code.
-        elsif has_js_initializer?( response )
-
-            update_taints( response.body, response )
-            update_custom_code( response.body )
-
-        elsif html?( response )
-
-            # Perform an update before each script.
-            response.body.gsub!(
-                /<script.*?>/i,
-                "\\0\n
-                #{js_comment}
-                #{@taint_tracer.stub.function( :update_tracers )};
-                #{@dom_monitor.stub.function( :update_trackers )};\n\n"
-            )
-
-            # Perform an update after each script.
-            response.body.gsub!(
-                /<\/script>/i,
-                "\\0\n<script type=\"text/javascript\">" <<
-                    "#{@taint_tracer.stub.function( :update_tracers )};" <<
-                    "#{@dom_monitor.stub.function( :update_trackers )};" <<
-                    "</script> #{html_comment}\n"
-            )
-
-            # Include and initialize our JS interfaces.
-            response.body.insert 0, <<-EOHTML
-<script src="#{script_url_for( :polyfills )}"></script> #{html_comment}
-<script src="#{script_url_for( :taint_tracer )}"></script> #{html_comment}
-<script src="#{script_url_for( :dom_monitor )}"></script> #{html_comment}
-<script>
-#{wrapped_dom_monitor_initializer}
-#{wrapped_taint_tracer_initializer( response )}
-#{js_initialization_signal};
-
-#{wrapped_custom_code}
-</script> #{html_comment}
-            EOHTML
-
-        end
-
-        true
-    end
-
-    def javascript?( response )
-        response.headers.content_type.to_s.downcase.include?( 'javascript' )
-    end
-
-    def html?( response )
-        # If the server says it's HTML dig deeper to ensure it.
-        # We don't want wrong response headers messing up the JS env.
-        response.html? && Parser.html?( response.body )
-    end
-
     private
-
-    def js_comment
-        "// Injected by #{self.class}"
-    end
-
-    def html_comment
-        "<!-- Injected by #{self.class} -->"
-    end
 
     def taints( response )
         taints = {}
@@ -454,20 +370,6 @@ class Javascript
         taints
     end
 
-    def update_taints( body, response )
-        body.gsub!(
-            /\/\* #{token}_initialize_start \*\/(.*)\/\* #{token}_initialize_stop \*\//,
-            wrapped_taint_tracer_initializer( response )
-        )
-    end
-
-    def update_custom_code( body )
-        body.gsub!(
-            /\/\* #{token}_code_start \*\/(.*)\/\* #{token}_code_stop \*\//,
-            wrapped_custom_code
-        )
-    end
-
     def wrapped_dom_monitor_initializer
         "/* #{token}_tokenDOMMonitor_initialize_start */ " <<
             "#{@dom_monitor.stub.function( :initialize, Options.scope.dom_event_inheritance_limit )} " <<
@@ -488,15 +390,23 @@ class Javascript
         "window._#{token} = true"
     end
 
+    def instrumentation_source( response )
+        [
+            read_script( :polyfills ),
+            read_script( :taint_tracer ),
+            read_script( :dom_monitor ),
+            wrapped_dom_monitor_initializer,
+            wrapped_taint_tracer_initializer( response ),
+            "#{js_initialization_signal};",
+            wrapped_custom_code
+        ].join "\n"
+    end
+
     def read_script( filename )
         @scripts ||= {}
         @scripts[filename] ||=
             SCRIPT_SOURCES[filesystem_path_for_script(filename)].
                 gsub( '_token', "_#{token}" )
-    end
-
-    def script_exists?( filename )
-        SCRIPT_SOURCES.include? filesystem_path_for_script( filename )
     end
 
     def filesystem_path_for_script( filename )
@@ -508,15 +418,6 @@ class Javascript
 
             File.expand_path( name )
         end
-    end
-
-    def script_url_for( filename )
-        if !script_exists?( filename )
-            fail ArgumentError,
-                 "Script #{filesystem_path_for_script( filename )} does not exist."
-        end
-
-        "#{SCRIPT_BASE_URL}#{filename}.js"
     end
 
     def unwrap_elements( obj )
