@@ -10,7 +10,9 @@ class Arachni::Plugins::P2 < Arachni::Plugin::Base
     def self.info
         {
             name:     'P2',
+            description: 'Priority fixture.',
             author:   'Tasos "Zapotek" Laskos <tasos.laskos@arachni-scanner.com>',
+            version:  '0.1',
             priority: 2
         }
     end

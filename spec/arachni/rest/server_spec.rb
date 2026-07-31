@@ -1,17 +1,39 @@
 require 'spec_helper'
+require 'base64'
 require "#{Arachni::Options.paths.lib}/rest/server"
 
 describe Arachni::Rest::Server do
     include RequestHelpers
+
+    REST_USERNAME = 'rest-spec-user'
+    REST_PASSWORD = 'rest-spec-password'
 
     let(:scan_url) { @scan_url }
     let(:url) { tpl_url % id }
     let(:id) { @id }
     let(:non_existent_id) { 'stuff' }
 
+    before( :all ) do
+        @previous_trusted_local = ENV[Arachni::TrustedLocal::ENV_KEY]
+        ENV[Arachni::TrustedLocal::ENV_KEY] = '1'
+        described_class.set :username, REST_USERNAME
+        described_class.set :password, REST_PASSWORD
+    end
+
+    after( :all ) do
+        if @previous_trusted_local
+            ENV[Arachni::TrustedLocal::ENV_KEY] = @previous_trusted_local
+        else
+            ENV.delete Arachni::TrustedLocal::ENV_KEY
+        end
+        described_class.set :username, nil
+        described_class.set :password, nil
+    end
+
     before do
         @scan_url = web_server_url_for(:framework)
         reset_options
+        basic_authorize REST_USERNAME, REST_PASSWORD
     end
 
     after do
@@ -29,6 +51,37 @@ describe Arachni::Rest::Server do
                  pool_size: 0
              }
         response_data['id']
+    end
+
+    def authorization_header
+        'Basic ' + Base64.strict_encode64( "#{REST_USERNAME}:#{REST_PASSWORD}" )
+    end
+
+    it 'rejects unauthenticated requests with a safe JSON error' do
+        response = Rack::MockRequest.new( described_class ).get '/scans'
+
+        expect(response.status).to eq 401
+        expect(JSON.parse( response.body )).to eq 'error' => 'Not authorized.'
+        expect(response.body).not_to include 'backtrace'
+    end
+
+    it 'rejects non-loopback or unauthenticated server configuration' do
+        expect {
+            described_class.validate_configuration!(
+                bind: '0.0.0.0', username: 'user', password: 'password'
+            )
+        }.to raise_error ArgumentError, /loopback/
+        expect {
+            described_class.validate_configuration!(
+                bind: 'localhost', username: 'user', password: 'password'
+            )
+        }.to raise_error ArgumentError, /loopback/
+
+        expect {
+            described_class.validate_configuration!(
+                bind: '127.0.0.1', username: 'user', password: nil
+            )
+        }.to raise_error ArgumentError, /username and password/
     end
 
     context 'supports compressing as' do
@@ -50,8 +103,8 @@ describe Arachni::Rest::Server do
     end
 
     context 'when authentication' do
-        let(:username) { nil }
-        let(:password) { nil }
+        let(:username) { 'username' }
+        let(:password) { 'password' }
         let(:userpwd) { "#{username}:#{password}" }
         let(:url) { "http://localhost:#{Arachni::Options.rpc.server_port}/scans" }
 
@@ -69,26 +122,9 @@ describe Arachni::Rest::Server do
             Arachni::Processes::Manager.killall
         end
 
-        context 'username' do
-            let(:username) { 'username' }
-
-            context 'is configured' do
-                it 'requires authentication' do
-                    expect(Typhoeus.get( url ).code).to eq 401
-                    expect(Typhoeus.get( url, userpwd: userpwd ).code).to eq 200
-                end
-            end
-        end
-
-        context 'password' do
-            let(:password) { 'password' }
-
-            context 'is configured' do
-                it 'requires authentication' do
-                    expect(Typhoeus.get( url ).code).to eq 401
-                    expect(Typhoeus.get( url, userpwd: userpwd ).code).to eq 200
-                end
-            end
+        it 'requires both configured credentials' do
+            expect(Typhoeus.get( url ).code).to eq 401
+            expect(Typhoeus.get( url, userpwd: userpwd ).code).to eq 200
         end
     end
 
@@ -190,13 +226,36 @@ describe Arachni::Rest::Server do
             expect(response_code).to eq 200
         end
 
+        it 'rejects oversized and invalid JSON before starting a scan' do
+            request = Rack::MockRequest.new described_class
+            headers = {
+                'HTTP_AUTHORIZATION' => authorization_header,
+                'CONTENT_TYPE'       => 'application/json'
+            }
+
+            oversized = request.post(
+                '/scans',
+                headers.merge( input: 'x' * (described_class::MAX_REQUEST_BYTES + 1) )
+            )
+            invalid = request.post( '/scans', headers.merge( input: '{' ) )
+            missing = request.post( '/scans', headers.merge( input: '{}' ) )
+
+            expect(oversized.status).to eq 413
+            expect(invalid.status).to eq 400
+            expect(missing.status).to eq 400
+            expect(JSON.parse( missing.body )).
+                to eq 'error' => 'Scan URL is required.'
+            expect(oversized.body + invalid.body + missing.body).
+                not_to include 'backtrace'
+        end
+
         context 'when given invalid options' do
-            it 'returns a 500' do
+            it 'rejects unknown options without internals' do
                 post url, stuff: scan_url
 
-                expect(response_code).to eq 500
-                expect(response_data).to include 'error'
-                expect(response_data).to include 'backtrace'
+                expect(response_code).to eq 400
+                expect(response_data).to eq 'error' => 'Unknown scan option.'
+                expect(response_body).not_to include 'backtrace'
             end
 
             it 'does not list the instance on the index' do
@@ -208,6 +267,18 @@ describe Arachni::Rest::Server do
                 get '/scans'
                 expect(response_data.keys - ids).to be_empty
             end
+        end
+
+        it 'hides exceptions and secrets from scan-start failures' do
+            allow(Arachni::Processes::Instances.instance).to receive(:spawn).
+                and_raise 'server-password=top-secret'
+
+            post url, url: scan_url
+
+            expect(response_code).to eq 500
+            expect(response_data).to eq 'error' => 'Scan could not be started.'
+            expect(response_body).not_to include 'top-secret'
+            expect(response_body).not_to include 'backtrace'
         end
     end
 

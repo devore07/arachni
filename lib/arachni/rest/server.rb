@@ -10,6 +10,7 @@ require 'puma'
 require 'puma/minissl'
 require 'sinatra'
 require 'sinatra/contrib'
+require 'ipaddr'
 
 module Arachni
 module Rest
@@ -29,6 +30,12 @@ class Server < Sinatra::Base
     enable :logging
 
     VALID_REPORT_FORMATS = %w(json xml yaml html.zip)
+    MAX_REQUEST_BYTES    = 64 * 1024
+    MAX_CREDENTIAL_BYTES = 1024
+    SCAN_OPTIONS = %w[
+        url authorized_by checks platforms plugins no_fingerprinting
+        audit browser_cluster http input policy scope session
+    ].freeze
 
     before do
         protected!
@@ -45,14 +52,16 @@ class Server < Sinatra::Base
                 settings.set :password, nil
             end
 
-            return if !settings.username && !settings.password
             return if authorized?
 
             headers['WWW-Authenticate'] = 'Basic realm="Restricted Area"'
-            halt 401, "Not authorized\n"
+            halt 401, safe_json( error: 'Not authorized.' )
         end
 
         def authorized?
+            return false if settings.username.to_s.empty? ||
+                settings.password.to_s.empty?
+
             @auth ||= Rack::Auth::Basic::Request.new( request.env )
             @auth.provided? && @auth.basic? && @auth.credentials == [
                 settings.username.to_s, settings.password.to_s
@@ -64,16 +73,102 @@ class Server < Sinatra::Base
 
             return if exists? token
 
-            halt 404, "Scan not found for token: #{h token}."
-        end
-
-        def h( text )
-            Rack::Utils.escape_html( text )
+            halt 404, safe_json( error: 'Scan not found.' )
         end
 
         def safe_json( object )
             json Support::Secrets.redact( object )
         end
+
+        def scan_options
+            if request.content_length.to_i > MAX_REQUEST_BYTES
+                halt 413, safe_json( error: 'Request body is too large.' )
+            end
+
+            body = request.body.read( MAX_REQUEST_BYTES + 1 )
+            if body.bytesize > MAX_REQUEST_BYTES
+                halt 413, safe_json( error: 'Request body is too large.' )
+            end
+
+            options = ::JSON.parse(
+                body,
+                create_additions: false,
+                max_nesting:      32
+            )
+            validate_scan_options! options
+            Support::Secrets.protect options
+        rescue ::JSON::ParserError
+            halt 400, safe_json( error: 'Request body must be valid JSON.' )
+        end
+
+        def validate_scan_options!( options )
+            if !options.is_a?( Hash )
+                halt 400, safe_json( error: 'Scan options must be an object.' )
+            end
+
+            unknown = options.keys - SCAN_OPTIONS
+            if unknown.any?
+                halt 400, safe_json( error: 'Unknown scan option.' )
+            end
+            if !options.key?( 'url' )
+                halt 400, safe_json( error: 'Scan URL is required.' )
+            end
+
+            candidate = Options.copy
+            options.each do |name, value|
+                if Options.group_classes.include?( name.to_sym )
+                    validate_option_group! candidate.send( name ), value
+                elsif !valid_direct_option?( name, value )
+                    halt 400, safe_json( error: 'Invalid scan option.' )
+                end
+            end
+
+            candidate.update options
+            if candidate.validate.any?
+                halt 400, safe_json( error: 'Invalid scan option.' )
+            end
+
+            true
+        rescue Arachni::Error, ArgumentError, NoMethodError, TypeError
+            halt 400, safe_json( error: 'Invalid scan option.' )
+        end
+
+        def validate_option_group!( group, value )
+            if !value.is_a?( Hash ) ||
+                value.keys.any? { |name| !group.respond_to?( "#{name}=" ) }
+                halt 400, safe_json( error: 'Invalid scan option.' )
+            end
+        end
+
+        def valid_direct_option?( name, value )
+            case name
+            when 'url'
+                value.is_a?( String )
+            when 'authorized_by'
+                value.nil? || value.is_a?( String )
+            when 'checks'
+                value.is_a?( String ) ||
+                    value.is_a?( Array ) && value.all? { |item| item.is_a?( String ) }
+            when 'platforms'
+                value.is_a?( Array ) && value.all? { |item| item.is_a?( String ) }
+            when 'plugins'
+                value.is_a?( Hash ) && value.all? do |plugin, settings|
+                    plugin.is_a?( String ) && settings.is_a?( Hash )
+                end
+            when 'no_fingerprinting'
+                value == true || value == false
+            else
+                false
+            end
+        end
+    end
+
+    not_found do
+        safe_json error: 'Not found.'
+    end
+
+    error do
+        safe_json error: 'Internal server error.'
     end
 
     # List scans.
@@ -83,21 +178,19 @@ class Server < Sinatra::Base
 
     # Create
     post '/scans' do
-        options = Support::Secrets.protect(
-            ::JSON.parse( request.body.read, create_additions: false ) || {}
-        )
-
-        instance = Processes::Instances.spawn( fork: false )
+        options  = scan_options
+        instance = nil
 
         begin
+            instance = Processes::Instances.spawn( fork: false )
             instance.service.scan( options )
-        rescue => e
-            Processes::Instances.kill( instance.url )
-            halt 500,
-                 safe_json(
-                     error:     "#{e.class}: #{e}",
-                     backtrace: e.backtrace
-                 )
+        rescue
+            begin
+                Processes::Instances.kill( instance.url ) if instance
+            rescue
+                nil
+            end
+            halt 500, safe_json( error: 'Scan could not be started.' )
         end
 
         instances[instance.token] = instance
@@ -160,7 +253,7 @@ class Server < Sinatra::Base
         params[:format] ||= 'json'
 
         if !VALID_REPORT_FORMATS.include?( params[:format] )
-            halt 400, "Invalid report format: #{h params[:format]}."
+            halt 400, safe_json( error: 'Invalid report format.' )
         end
 
         content_type params[:format]
@@ -202,8 +295,15 @@ class Server < Sinatra::Base
         include Arachni::UI::Output
 
         def run!( options )
-            set :username, Support::Secrets.resolve( options[:username] )
-            set :password, Support::Secrets.resolve( options[:password] )
+            options = options.merge(
+                username: Support::Secrets.resolve( options[:username] ),
+                password: Support::Secrets.resolve( options[:password] )
+            )
+            validate_configuration! options
+            TrustedLocal.require! 'Legacy RPC-backed REST execution'
+
+            set :username, options[:username]
+            set :password, options[:password]
 
             server = Puma::Server.new(
                 self, nil, min_threads: 0, max_threads: 16
@@ -240,6 +340,23 @@ class Server < Sinatra::Base
             rescue Interrupt
                 server.stop( true )
             end
+        end
+
+        def validate_configuration!( options )
+            bind = options[:bind].to_s
+            loopback = IPAddr.new( bind ).loopback? rescue false
+            fail ArgumentError, 'REST must bind to a loopback address.' if !loopback
+
+            %i[username password].each do |name|
+                credential = options[name]
+                if !credential.is_a?( String ) || credential.empty? ||
+                    credential.bytesize > MAX_CREDENTIAL_BYTES
+                    fail ArgumentError,
+                         'REST requires bounded username and password authentication.'
+                end
+            end
+
+            true
         end
     end
 

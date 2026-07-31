@@ -7,6 +7,7 @@
 =end
 
 require 'nokogiri'
+require 'time'
 
 # Creates an XML report of the audit.
 #
@@ -24,11 +25,13 @@ class Arachni::Reporters::XML < Arachni::Reporter::Base
                 'xmlns:xsi' => 'http://www.w3.org/2001/XMLSchema-instance',
                 'xsi:noNamespaceSchemaLocation' => REMOTE_SCHEMA
             ) {
+                xml.artifact_type report.artifact_type
+                xml.schema_version report.schema_version
                 xml.version report.version
                 xml.seed report.seed
                 xml.options Arachni::Options.hash_to_save_data( report.options )
-                xml.start_datetime report.start_datetime.xmlschema
-                xml.finish_datetime report.finish_datetime.xmlschema
+                xml.start_datetime Time.parse( report.start_datetime ).iso8601
+                xml.finish_datetime Time.parse( report.finish_datetime ).iso8601
 
                 xml.sitemap {
                     report.sitemap.each do |url, code|
@@ -39,11 +42,15 @@ class Arachni::Reporters::XML < Arachni::Reporter::Base
                 xml.issues {
                     report.issues.each do |issue|
                         xml.issue {
+                            xml.id issue.id
+                            xml.deduplication_key issue.deduplication_key
                             xml.name issue.name
                             xml.description issue.description
                             xml.remedy_guidance issue.remedy_guidance
                             xml.remedy_code issue.remedy_code
                             xml.severity issue.severity
+                            xml.confidence issue.confidence
+                            xml.redaction_status issue[:redaction][:status]
 
                             xml.check {
                                 %w(name description author version shortname).each do |attr|
@@ -65,7 +72,7 @@ class Arachni::Reporters::XML < Arachni::Reporter::Base
 
                             vector = issue.vector
                             xml.vector {
-                                xml.class_ vector.class
+                                xml.class_ vector[:class]
                                 xml.type vector.type
                                 xml.url replace_nulls( vector.url )
                                 xml.action replace_nulls( vector.action )
@@ -224,29 +231,29 @@ class Arachni::Reporters::XML < Arachni::Reporter::Base
 
             request = page.request
             xml.request {
-                xml.url replace_nulls( request.url )
-                xml.method_ request.method
+                xml.url replace_nulls( request[:url] )
+                xml.method_ request[:method]
 
-                add_parameters( xml, request.parameters )
-                add_headers( xml, request.headers )
+                add_parameters( xml, request[:parameters] || {} )
+                add_headers( xml, request[:headers] || {} )
 
-                xml.body replace_nulls( request.effective_body )
+                xml.body replace_nulls( request[:effective_body] )
                 xml.raw replace_nulls( request )
             }
 
             response = page.response
             xml.response {
-                xml.url replace_nulls( response.url )
-                xml.code response.code
-                xml.ip_address response.ip_address
-                xml.time response.time.round( 4 )
-                xml.return_code response.return_code
-                xml.return_message response.return_message
+                xml.url replace_nulls( response[:url] )
+                xml.code response[:code]
+                xml.ip_address response[:ip_address]
+                xml.time response[:time].to_f.round( 4 )
+                xml.return_code response[:return_code]
+                xml.return_message response[:return_message]
 
-                add_headers( xml, response.headers )
+                add_headers( xml, response[:headers] || {} )
 
-                xml.body replace_nulls( response.body )
-                xml.raw_headers replace_nulls( response.headers_string )
+                xml.body replace_nulls( response[:body] )
+                xml.raw_headers replace_nulls( response[:headers_string] )
             }
 
             dom = page.dom
@@ -256,7 +263,7 @@ class Arachni::Reporters::XML < Arachni::Reporter::Base
                 xml.transitions {
                     dom.transitions.each do |transition|
                         xml.transition {
-                            xml.element transition.element
+                            xml.element replace_nulls( transition[:element] )
                             xml.event transition.event
                             xml.time transition.time.to_f.round( 4 )
                         }
@@ -292,14 +299,14 @@ class Arachni::Reporters::XML < Arachni::Reporter::Base
         xml.trace {
             trace.each do |frame|
                 xml.frame {
-                    add_function( xml, frame.function )
-                    line = xml.line( frame.line )
+                    add_function( xml, frame[:function] || {} )
+                    line = xml.line( frame[:line] )
 
-                    if frame.line.nil?
+                    if frame[:line].nil?
                         line['xsi:nil'] = true
                     end
 
-                    xml.url frame.url
+                    xml.url frame[:url]
                 }
             end
         }
@@ -307,11 +314,11 @@ class Arachni::Reporters::XML < Arachni::Reporter::Base
 
     def add_function( xml, function )
         xml.function {
-            xml.name function.name
-            xml.source function.source
+            xml.name function[:name]
+            xml.source function[:source]
             xml.arguments {
-                if function.arguments
-                    function.arguments.each do |argument|
+                if function[:arguments]
+                    function[:arguments].each do |argument|
                         xml.argument argument.inspect
                     end
                 end

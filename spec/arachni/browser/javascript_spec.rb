@@ -12,7 +12,7 @@ describe Arachni::Browser::Javascript do
     end
 
     after( :each ) do
-        Arachni::Options.reset
+        allow_test_server_targets Arachni::Options.reset
         @browser.shutdown
         Arachni::Browser.asset_domains.clear
     end
@@ -55,7 +55,7 @@ describe Arachni::Browser::Javascript do
     end
 
     describe '#custom_code' do
-        it 'injects the given code into the response' do
+        it 'runs the given code in the new document' do
             subject.custom_code = 'window.has_custom_code = true'
             @browser.load "#{@taint_tracer_url}/debug"
             expect(subject.run( 'return window.has_custom_code' )).to eq(true)
@@ -94,9 +94,8 @@ describe Arachni::Browser::Javascript do
             end
         end
 
-        context 'when there is no support for the Javascript environment' do
+        context 'before document instrumentation is registered' do
             it 'returns false' do
-                @browser.load "#{@taint_tracer_url}/without_javascript_support"
                 expect(subject.supported?).to be_falsey
             end
         end
@@ -418,211 +417,21 @@ describe Arachni::Browser::Javascript do
         end
     end
 
-    describe '#serve' do
-        context 'when the request URL is' do
-            %W(dom_monitor.js taint_tracer.js).each do |filename|
-                url = "#{described_class::SCRIPT_BASE_URL}#{filename}"
-                let(:url) { url }
-                let(:content_type) { 'text/javascript' }
-                let(:body) do
-                    IO.read( "#{described_class::SCRIPT_LIBRARY}#{filename}" ).
-                        gsub( '_token', "_#{subject.token}" )
-                end
-                let(:content_length) { body.bytesize.to_s }
-                let(:request) { Arachni::HTTP::Request.new( url: url ) }
-                let(:response) do
-                    Arachni::HTTP::Response.new(
-                        url:     url,
-                        request: request
-                    )
-                end
+    describe '#instrument' do
+        it 'registers the JS environment without changing the response' do
+            response = Arachni::HTTP::Response.new(
+                url:     @dom_monitor_url,
+                body:    '<body>unchanged</body>',
+                headers: {
+                    'Content-Security-Policy' => "default-src 'self'",
+                    'Cache-Control'           => 'private, max-age=60'
+                }
+            )
+            original = response.deep_clone
 
-                context url do
-                    before(:each){ subject.serve( request, response ) }
-
-                    it 'sets the correct status code' do
-                        expect(response.code).to eq(200)
-                    end
-
-                    it 'populates the given response body with its contents' do
-                        expect(response.body).to eq(body)
-                    end
-
-                    it 'sets the correct Content-Type' do
-                        expect(response.headers.content_type).to eq(content_type)
-                    end
-
-                    it 'sets the correct Content-Length' do
-                        expect(response.headers['content-length']).to eq(content_length)
-                    end
-
-                    it 'returns true' do
-                        expect(subject.serve( request, response )).to be_truthy
-                    end
-                end
-            end
-
-            context 'other' do
-                it 'returns false' do
-                    request.url = 'stuff'
-                    expect(subject.serve( request, response )).to be_falsey
-                end
-            end
-        end
-    end
-
-    describe '#inject' do
-        context 'when the response is' do
-            context 'JavaScript' do
-                let(:response) do
-                    Arachni::HTTP::Response.new(
-                        url:     "#{@dom_monitor_url}/jquery.js",
-                        headers: {
-                            'Content-Type' => 'text/javascript'
-                        },
-                        body: <<EOHTML
-                    foo()
-EOHTML
-                    )
-                end
-
-                let(:injected) do
-                    r = response.deep_clone
-                    subject.inject( r )
-                    r
-                end
-
-                let(:taint_tracer_update) do
-                    "#{subject.taint_tracer.stub.function( :update_tracers )};"
-                end
-
-                let(:dom_monitor_update) do
-                    "#{subject.dom_monitor.stub.function( :update_trackers )};"
-                end
-
-                it 'inject a TaintTracer.update_tracers() call before the code' do
-                    expect(injected.body.scan( /(.*)foo/m ).flatten.first).to include taint_tracer_update
-                end
-
-                it 'inject a DOMMonitor.update_trackers() call before the code' do
-                    expect(injected.body.scan( /(.*)foo/m ).flatten.first).to include dom_monitor_update
-                end
-
-                it 'appends a semicolon and newline to the body' do
-                    expect(injected.body).to include "#{response.body};\n"
-                end
-            end
-
-            context 'HTML' do
-                let(:response) do
-                    Arachni::HTTP::Response.new(
-                        url:     @dom_monitor_url,
-                        headers: {
-                            'Content-Type' => 'text/html'
-                        },
-                        body: <<EOHTML
-                    <body>
-                    </body>
-EOHTML
-                    )
-                end
-
-                context 'when the response does not already contain the JS code' do
-                    it 'injects the system\'s JS interfaces in the response body' do
-                        subject.inject( response )
-
-                        %w(taint_tracer dom_monitor).each do |name|
-                            src = "#{described_class::SCRIPT_BASE_URL}#{name}.js"
-                            expect(Nokogiri::HTML( response.body ).xpath( "//script[@src='#{src}']" )).to be_any
-                        end
-                    end
-
-                    context 'when the response body contains script elements' do
-                        before { response.body = '<script>// My code and stuff</script>' }
-
-                        it 'injects taint tracer update calls at the top of the script' do
-                            subject.inject( response )
-                            expect(Nokogiri::HTML(response.body).css('script')[-2].to_s).to eq(
-                                "<script>
-
-                // Injected by #{described_class}
-                _#{subject.token}TaintTracer.update_tracers();
-                _#{subject.token}DOMMonitor.update_trackers();
-
-// My code and stuff</script>"
-                            )
-                        end
-
-                        it 'injects taint tracer update calls after the script' do
-                            subject.inject( response )
-                            expect(Nokogiri::HTML(response.body).css('script')[-1].to_s).to eq(
-                                "<script type=\"text/javascript\">" +
-                                "_#{subject.token}TaintTracer.update_tracers();" +
-                                "_#{subject.token}DOMMonitor.update_trackers();" +
-                                '</script>'
-                            )
-                        end
-                    end
-                end
-
-                context 'when the response already contains the JS code' do
-                    it 'updates the taints' do
-                        subject.inject( response )
-
-                        presponse = response.deep_clone
-                        pintializer = subject.taint_tracer.stub.function( :initialize, {} )
-
-                        subject.taint = [ 'taint1', 'taint2' ]
-                        subject.inject( response )
-                        intializer = subject.taint_tracer.stub.function(
-                            :initialize,
-                            {
-                                "taint1" => { "stop_at_first" => false, "trace" => true },
-                                "taint2" => { "stop_at_first" => false, "trace" => true }
-                            }
-                        )
-
-                        expect(response.body).to eq(presponse.body.gsub( pintializer, intializer ))
-                    end
-
-                    it 'updates the custom code' do
-                        subject.custom_code = 'alert(1);'
-                        subject.inject( response )
-
-                        presponse = response.deep_clone
-                        code      = subject.custom_code
-
-                        subject.custom_code = 'alert(2);'
-                        subject.inject( response )
-
-                        expect(response.body).to eq(presponse.body.gsub( code, subject.custom_code ))
-                    end
-                end
-            end
-        end
-    end
-
-    describe '#javascript?' do
-        context 'when the Content-Type includes javascript' do
-            it 'returns true'
-        end
-
-        context 'when the Content-Type does not include javascript' do
-            it 'returns false'
-        end
-    end
-
-    describe '#html?' do
-        context 'when the body is empty' do
-            it 'returns false'
-        end
-
-        context 'when it matches the last loaded URL' do
-            it 'returns true'
-        end
-
-        context 'when it contains markup' do
-            it 'returns true'
+            expect(subject.instrument( response )).to be_truthy
+            expect(response.body).to eq(original.body)
+            expect(response.headers).to eq(original.headers)
         end
     end
 

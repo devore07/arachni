@@ -31,6 +31,10 @@ class Issues
     #   {Issue#digest}s.
     attr_reader :digests
 
+    # @return   [Set<String>]
+    #   Immutable evidence deduplication keys.
+    attr_reader :deduplication_keys
+
     def initialize
         super
 
@@ -40,6 +44,7 @@ class Issues
         # We also use this Set for deduplication in case #do_not_store has been
         # called.
         @digests = Set.new
+        @deduplication_keys = Set.new
 
         store
     end
@@ -107,7 +112,8 @@ class Issues
     # @return   [Bool]
     #   `true` if `issue` is
     def include?( issue )
-        @digests.include? issue.digest
+        @digests.include?( issue.digest ) ||
+            @deduplication_keys.include?( issue.deduplication_key )
     end
 
     # @note Will deduplicate issues.
@@ -119,10 +125,14 @@ class Issues
     def <<( issue )
         notify_on_new_pre_deduplication( issue )
 
-        return self if include?( issue )
-
         digest = issue.digest
+        return self if @digests.include?( digest )
+
+        deduplication_key = issue.deduplication_key
+        return self if @deduplication_keys.include?( deduplication_key )
+
         @digests << digest
+        @deduplication_keys << deduplication_key
 
         synchronize do
             notify_on_new( issue )
@@ -179,6 +189,9 @@ class Issues
         end
 
         Support::SafeData.write( "#{directory}/digests", digests )
+        Support::SafeData.write(
+            "#{directory}/deduplication_keys", deduplication_keys
+        )
     end
 
     def self.load( directory )
@@ -187,9 +200,14 @@ class Issues
         Dir["#{directory}/issue_*"].each do |issue_file|
             issue = Issue.from_rpc_data( Support::SafeData.read( issue_file ) )
             issues.collection[issue.digest] = issue
+            issues.deduplication_keys << issue.deduplication_key
         end
 
         issues.digests.merge Support::SafeData.read( "#{directory}/digests" )
+        keys_file = "#{directory}/deduplication_keys"
+        if File.file?( keys_file )
+            issues.deduplication_keys.merge Support::SafeData.read( keys_file )
+        end
 
         issues
     end
@@ -199,11 +217,12 @@ class Issues
     end
 
     def hash
-        @digests.hash
+        [@digests, @deduplication_keys].hash
     end
 
     def clear
         @digests.clear
+        @deduplication_keys.clear
         @collection.clear
         clear_observers
     end

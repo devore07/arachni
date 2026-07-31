@@ -9,6 +9,7 @@
 module Arachni
 
 require Options.paths.lib + 'issue/severity'
+require Options.paths.lib + 'finding'
 
 # Represents a detected issue.
 #
@@ -250,6 +251,24 @@ class Issue
     def cwe_url
         return if !cwe
         @cwe_url ||= "http://cwe.mitre.org/data/definitions/#{cwe}.html".freeze
+    end
+
+    # @return [Finding]
+    #   Detached, immutable, versioned finding and evidence.
+    def finding
+        Finding.from_issue self
+    end
+
+    # @return [String]
+    #   Stable SHA-256 identity for the immutable evidence.
+    def deduplication_key
+        finding.deduplication_key
+    end
+
+    # @return [Hash]
+    #   Minimum redacted request context required for a controlled recheck.
+    def replay_request
+        finding.replay_request
     end
 
     def references=( refs )

@@ -23,6 +23,8 @@ class ProxyServer
 
     DEFAULT_CONCURRENCY = 4
 
+    attr_reader :runtime
+
     # @param   [Hash]  options
     # @option options   [String]    :address    ('0.0.0.0')
     #   Address to bind to.

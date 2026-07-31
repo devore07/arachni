@@ -248,6 +248,13 @@ existing infrastructure.
 Depending on the level of control you require over the process, you can either
 choose the REST service or the custom RPC protocol.
 
+> **Revamp safety boundary:** Local control planes are disabled by default.
+> REST accepts only a literal loopback bind address and requires both HTTP
+> authentication values. REST-backed and custom RPC/distributed execution also
+> require `ARACHNI_TRUSTED_LOCAL_UNSAFE=1` inside the contained worker after
+> local review; multi-host execution is not supported by this modernization
+> window.
+
 Both approaches allow you to:
 
 - Remotely monitor and manage scans.
@@ -524,7 +531,6 @@ Passive checks look for the existence of files, folders and signatures.
 - [XML](http://www.arachni-scanner.com/reports/report.xml) (`xml`).
 - [Text](http://www.arachni-scanner.com/reports/report.txt) (`text`).
 - [JSON](http://www.arachni-scanner.com/reports/report.json) (`json`)
-- [Marshal](http://www.arachni-scanner.com/reports/report.marshal) (`marshal`)
 - [YAML](http://www.arachni-scanner.com/reports/report.yml) (`yaml`)
 - [AFR](http://www.arachni-scanner.com/reports/report.afr) (`afr`)
     - The default Arachni Framework Report format.

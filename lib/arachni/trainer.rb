@@ -48,7 +48,11 @@ class Trainer
                 reference_url = @page ? @page.url : @framework.options.url
                 redirect_url  = to_absolute( response.headers.location, reference_url )
 
-                framework.http.get( redirect_url ) { |res| push res }
+                framework.http.get(
+                    redirect_url,
+                    policy_source:        :redirect,
+                    policy_redirect_from: response.url
+                ) { |res| push res }
                 next
             end
 
@@ -115,14 +119,14 @@ class Trainer
         [ :forms, :links ].each { |type| has_new_elements ||= has_new?( incoming_page, type ) }
 
         incoming_page.paths.each do |path|
-            @framework.push_to_url_queue( path )
+            @framework.push_to_url_queue path, source: :trainer
         end
 
         if has_new_elements
             @trainings_per_url[incoming_page.url] += 1
 
             notify_on_new_page incoming_page
-            @framework.push_to_page_queue( incoming_page )
+            @framework.push_to_page_queue incoming_page, source: :trainer
         end
 
         incoming_page.clear_cache

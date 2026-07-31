@@ -360,7 +360,7 @@ describe 'Arachni::RPC::Server::Framework' do
         context 'when passed a valid reporter name' do
             it 'returns the report as a string' do
                 json = @instance_clean.framework.report_as( :json )
-                expect(JSON.load( json )['issues'].size).to eq(
+                expect(JSON.parse( json )['findings'].size).to eq(
                     @instance_clean.framework.report.issues.size
                 )
             end

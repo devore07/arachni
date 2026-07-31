@@ -18,7 +18,7 @@
 class Arachni::Reporters::Text < Arachni::Reporter::Base
 
     def run
-        load Arachni::Options.paths.reporters + 'stdout.rb'
+        load File.join( Arachni::Options.paths.reporters, 'stdout.rb' )
 
         print_line
         print_status "Dumping audit results in #{outfile}."

@@ -139,7 +139,10 @@ class Client
     end
 
     def reset_options
-        @original_max_concurrency = Options.http.request_concurrency || MAX_CONCURRENCY
+        @original_max_concurrency = [
+            Options.http.request_concurrency || MAX_CONCURRENCY,
+            Options.policy.concurrency_limit
+        ].min
         self.max_concurrency      = @original_max_concurrency
 
         headers.clear

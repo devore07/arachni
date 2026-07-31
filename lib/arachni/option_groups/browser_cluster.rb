@@ -54,11 +54,21 @@ class BrowserCluster < Arachni::OptionGroup
     #   Shall we wait for the max timer to fire on the page?
     attr_accessor :wait_for_timers
 
+    # @return   [String, nil]
+    #   Explicit Chrome/Chromium executable path.
+    attr_accessor :browser_path
+
+    # @return   [String, nil]
+    #   Explicit ChromeDriver executable path.
+    attr_accessor :driver_path
+
     set_defaults(
         local_storage:       {},
         session_storage:     {},
         wait_for_elements:   {},
         wait_for_timers:     false,
+        browser_path:        nil,
+        driver_path:         nil,
         pool_size:           4,
         # Not actually a timeout for the job anymore, sets a timeout for Selenium
         # communication HTTP requests.

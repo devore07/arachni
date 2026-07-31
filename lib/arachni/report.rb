@@ -7,6 +7,7 @@
 =end
 
 require_relative 'rpc/serializer'
+require_relative 'report/artifact'
 
 module Arachni
 
@@ -34,6 +35,14 @@ class Report
     #   Plugin results.
     attr_accessor :plugins
 
+    # @return    [Hash]
+    #   Policy manifest, counters, and bounded admission decisions.
+    attr_accessor :policy
+
+    # @return    [Array<Hash>]
+    #   Bounded, redacted browser observations.
+    attr_reader :browser_events
+
     # @return    [Time]
     #   The date and time when the scan started.
     attr_accessor :start_datetime
@@ -48,6 +57,8 @@ class Report
         @version     ||= Arachni::VERSION
         @seed        ||= Arachni::Utilities.random_seed
         @plugins     ||= {}
+        @policy      ||= {}
+        @browser_events ||= []
         @sitemap     ||= {}
         self.options ||= Options
         @issues      ||= {}
@@ -83,6 +94,14 @@ class Report
 
     def plugins=( plugins )
         @plugins = Support::Secrets.redact( plugins || {} )
+    end
+
+    def policy=( policy )
+        @policy = Support::Secrets.redact( policy || {} )
+    end
+
+    def browser_events=( events )
+        @browser_events = Support::Secrets.redact( events || [] )
     end
 
     # @param    [Array<Issue>]  issues
@@ -184,9 +203,15 @@ class Report
         afr
     end
 
+    # @return [Artifact]
+    #   Immutable canonical reporter input.
+    def artifact
+        Artifact.from_report self
+    end
+
     # @return   [Hash]
     #   Hash representation of `self`.
-    def to_h
+    def to_h( include_issues = true )
         h = {
             version:         @version,
             seed:            @seed,
@@ -195,9 +220,11 @@ class Report
             start_datetime:  @start_datetime.to_s,
             finish_datetime: @finish_datetime.to_s,
             delta_time:      delta_time,
-            issues:          issues.map(&:to_h),
+            browser_events:  @browser_events,
+            policy:          @policy,
             plugins:         @plugins.dup
         }
+        h[:issues] = issues.map(&:to_h) if include_issues
 
         h[:plugins].each do |plugin, data|
             next if !data[:options]
@@ -228,6 +255,8 @@ class Report
             url:             url,
             checks:          @options[:checks],
             plugins:         @options[:plugins].keys,
+            policy:          @policy,
+            browser_events:  @browser_events.size,
             issues: {
                 total:       @issues.size,
                 by_severity: by_severity,

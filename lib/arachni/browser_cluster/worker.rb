@@ -67,8 +67,8 @@ class Worker < Arachni::Browser
         @job = job
         print_debug "Started: #{@job}"
 
-        # PhantomJS may have crashed (it happens sometimes) so make sure that
-        # we've got a live one before running the job.
+        # The browser may have crashed, so make sure that we've got a live one
+        # before running the job.
         # If we can't respawn, then bail out.
         return if browser_respawn_if_necessary.nil?
 

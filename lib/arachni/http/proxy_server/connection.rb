@@ -85,7 +85,8 @@ class Connection < Arachni::Reactor::Connection
                                     url:     sanitize_url( @parser.request_url, headers ),
                                     method:  method,
                                     body:    @body,
-                                    headers: Arachni::HTTP::Client.headers.to_h.merge( headers )
+                                    headers: Arachni::HTTP::Client.headers.to_h.merge( headers ),
+                                    policy_source: :browser_proxy
                                 )
                             )
 
@@ -105,14 +106,22 @@ class Connection < Arachni::Reactor::Connection
     def handle_upgrade( headers )
         print_debug_level_3 'Preparing to upgrade.'
 
-        host = (headers['Host'] || @parser.request_url).split( ':', 2 ).first
+        target = sanitize_url @parser.request_url, headers
+        decision = parent.runtime.policy.authorize_request!(
+            target, method: :get, source: :browser_proxy
+        )
 
-        @tunnel = reactor.connect( host, 80, Tunnel, @options.merge( client: self ) )
+        @tunnel = reactor.connect(
+            decision.addresses.first, Arachni::URI( target ).port,
+            Tunnel, @options.merge( client: self )
+        )
 
         # This is our last HTTP message, from this point on we'll only be
         # tunnelling to the origin server.
         @last_http = true
         @tunnel.write @raw_request
+    rescue Policy::Error => e
+        close e
     end
 
     def handle_connect( headers )

@@ -8,6 +8,7 @@
 
 require_relative 'options'
 require_relative 'formatter_manager'
+require_relative 'adapter'
 
 module Arachni
 module Reporter
@@ -28,13 +29,17 @@ class Base < Component::Base
 
     attr_reader :options
     attr_reader :report
+    attr_reader :artifact
+    attr_reader :source_report
 
     # @param    [Report]  report
     # @param    [Hash]        options
     #   Options to pass to the report.
     def initialize( report, options )
-        @report  = report
-        @options = options
+        @source_report = report
+        @artifact      = report.artifact
+        @report        = Adapter.new @artifact
+        @options       = options
     end
 
     # @note **REQUIRED**

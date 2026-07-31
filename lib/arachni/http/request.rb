@@ -116,6 +116,18 @@ class Request < Message
     # @return   [Response]
     attr_accessor :response
 
+    # @return   [Symbol]
+    #   Target-admission source.
+    attr_accessor :policy_source
+
+    # @return   [Boolean]
+    #   Whether this request carries an audit mutation.
+    attr_accessor :policy_mutation
+
+    # @return   [String, nil]
+    #   Redirect source for exact redirect admission.
+    attr_accessor :policy_redirect_from
+
     # @private
     attr_accessor :response_body_buffer
 
@@ -143,11 +155,16 @@ class Request < Message
 
         super( options )
 
+        @runtime          = Runtime.current if defined?( Runtime )
+        @policy_source    ||= :http
+        @policy_mutation  = false if @policy_mutation.nil?
         @train           = false if @train.nil?
         @fingerprint     = true  if @fingerprint.nil?
         @update_cookies  = false if @update_cookies.nil?
         @follow_location = false if @follow_location.nil?
-        @max_redirects   = (Options.http.request_redirect_limit || REDIRECT_LIMIT)
+        @max_redirects ||= (Options.http.request_redirect_limit || REDIRECT_LIMIT)
+        @max_redirects = [@max_redirects, Options.policy.redirect_limit].min
+        @redirect_count ||= 0
 
         @on_headers    = []
         @on_body       = []
@@ -398,6 +415,7 @@ class Request < Message
     # @return   [Typhoeus::Response]
     #   `self` converted to a `Typhoeus::Request`.
     def to_typhoeus
+        authorize_target!
         prepare_headers
 
         if (userpwd = (@username || Options.http.authentication_username))
@@ -411,7 +429,14 @@ class Request < Message
         max_size = @response_max_size || Options.http.response_max_size
         # Weird I know, for some reason 0 gets ignored.
         max_size = 1   if max_size == 0
-        max_size = nil if max_size < 0
+        max_size = nil if max_size && max_size < 0
+        if policy
+            policy_max_size = [
+                policy.remaining( :response_bytes ),
+                policy.remaining( :decompressed_bytes )
+            ].min
+            max_size = [max_size, policy_max_size].compact.min
+        end
 
         ep = self.class.encode_hash( self.effective_parameters, @raw_parameters )
 
@@ -429,7 +454,10 @@ class Request < Message
 
             userpwd:         userpwd,
 
-            followlocation:  follow_location?,
+            # Native libcurl redirects can connect before target admission
+            # callbacks can stop them. Follow admitted redirects below as
+            # independent, policy-checked requests instead.
+            followlocation:  false,
             maxredirs:       @max_redirects,
 
             ssl_verifypeer:  !!Options.http.ssl_verify_peer,
@@ -466,6 +494,7 @@ class Request < Message
             escape:          false
         }
 
+        options[:resolve] = resolution_list if resolution_list
         options[:timeout_ms] = timeout if timeout
 
         # This will allow GSS-Negotiate to work out of the box but shouldn't
@@ -504,6 +533,8 @@ class Request < Message
         typhoeus_request = Typhoeus::Request.new( url.split( '?').first, options )
 
         aborted = nil
+        @redirect_target = nil
+        @response_body_bytes = 0
 
         # Always set this because we'll be streaming most of the time, so we
         # should set @response so that there'll be a response available for the
@@ -512,6 +543,22 @@ class Request < Message
             next aborted if aborted
 
             set_response_data typhoeus_response
+            if follow_location? && self.response.code.between?( 300, 399 ) &&
+                (location = Array( self.response.headers.location ).first)
+
+                target = URI.to_absolute( location, self.response.url )
+                begin
+                    policy && policy.authorize!(
+                        target,
+                        source:        :redirect,
+                        redirect_from: self.response.url
+                    )
+                    target = nil if !policy
+                rescue Policy::Error
+                    target = nil
+                end
+                @redirect_target = target
+            end
 
             @on_headers.each do |on_header|
                 exception_jail false do
@@ -525,6 +572,7 @@ class Request < Message
         end
 
         if @on_body.any?
+            track_response_body_bytes typhoeus_request
             typhoeus_request.on_body do |chunk|
                 next aborted if aborted
 
@@ -542,6 +590,7 @@ class Request < Message
         end
 
         if @on_body_line.any?
+            track_response_body_bytes typhoeus_request if @on_body.empty?
             line_buffer = ''
             typhoeus_request.on_body do |chunk|
                 next aborted if aborted
@@ -587,6 +636,8 @@ class Request < Message
         end
 
         if @on_body_lines.any?
+            track_response_body_bytes typhoeus_request \
+                if @on_body.empty? && @on_body_line.empty?
             lines_buffer = ''
             typhoeus_request.on_body do |chunk|
                 next aborted if aborted
@@ -645,6 +696,23 @@ class Request < Message
                 end
 
                 set_response_data typhoeus_response
+                account_response_body_bytes
+
+                if @redirect_target
+                    begin
+                        if @redirect_count >= @max_redirects
+                            policy && policy.exhaust!(
+                                :redirects,
+                                url:    @redirect_target,
+                                source: :redirect
+                            )
+                        else
+                            redirected = follow_redirect @redirect_target
+                            self.response = redirected if redirected
+                        end
+                    rescue Policy::Error
+                    end
+                end
 
                 @on_complete.each do |b|
                     exception_jail false do
@@ -709,7 +777,8 @@ class Request < Message
         @on_headers    = []
 
         instance_variables.inject( {} ) do |h, iv|
-            next h if iv == :@scope
+            next h if %i[@scope @runtime @policy_decision @resolution_list].
+                include?( iv )
             h[iv.to_s.gsub('@','')] = instance_variable_get( iv )
             h
         end
@@ -726,6 +795,7 @@ class Request < Message
 
     def marshal_load( h )
         h.each { |k, v| instance_variable_set( "@#{k}", v ) }
+        @runtime = Runtime.current if defined?( Runtime )
     end
 
     # @return   [Hash]
@@ -839,6 +909,90 @@ class Request < Message
 
     private
 
+    def policy
+        runtime = @runtime
+        runtime ||= Runtime.current if defined?( Runtime )
+        runtime && runtime.policy
+    end
+
+    def authorize_target!
+        return if !policy
+
+        @policy_decision = policy.authorize_request!(
+            url,
+            method:   method,
+            mutation: !!policy_mutation,
+            source:   policy_source || :http,
+            redirect_from: policy_redirect_from
+        )
+        remove_instance_variable :@resolution_list \
+            if defined?( @resolution_list )
+    end
+
+    def resolution_list
+        return @resolution_list if defined?( @resolution_list )
+        return @resolution_list = nil if !@policy_decision
+        return @resolution_list = nil if parsed_url.ip_address?
+
+        addresses = @policy_decision.addresses.map do |address|
+            address.include?( ':' ) ? "[#{address}]" : address
+        end
+        entry = "#{parsed_url.host}:#{parsed_url.port}:#{addresses.join(',')}"
+
+        pointer = Ethon::Curl.slist_append nil, entry
+        @resolution_list = FFI::AutoPointer.new(
+            pointer, Ethon::Curl.method( :slist_free_all )
+        )
+    end
+
+    def follow_redirect( target )
+        intermediate = response
+        policy && policy.consume!(
+            :redirects, url: target, source: :redirect
+        )
+        switch_to_get = [301, 302, 303].include?( intermediate.code ) &&
+            method != :head
+        redirect_headers = headers.to_h
+        if switch_to_get
+            redirect_headers.delete_if do |name, _|
+                %w[content-length transfer-encoding].include?( name.to_s.downcase )
+            end
+        end
+
+        redirected = self.class.new(
+            url:               target,
+            method:            switch_to_get ? :get : method,
+            body:              switch_to_get ? nil : body,
+            headers:           redirect_headers,
+            cookies:           {},
+            raw_cookies:       [],
+            username:          username,
+            password:          password,
+            timeout:           timeout,
+            follow_location:   true,
+            max_redirects:     @max_redirects,
+            redirect_count:    @redirect_count + 1,
+            performer:         performer,
+            proxy:             proxy,
+            proxy_user_password: proxy_user_password,
+            proxy_type:        proxy_type,
+            response_max_size: response_max_size,
+            update_cookies:    update_cookies?,
+            fingerprint:       fingerprint?,
+            train:             train?,
+            mode:              :sync,
+            policy_source:     :redirect,
+            policy_redirect_from: intermediate.url,
+            policy_mutation:   policy_mutation
+        )
+        final = redirected.run
+        final.redirections = [intermediate] + final.redirections
+        final.request = self
+        @headers_string = redirected.headers_string
+        @effective_body = redirected.effective_body
+        final
+    end
+
     def client_run
         # Set #on_complete so that the #response will be set.
         on_complete {}
@@ -867,7 +1021,10 @@ class Request < Message
         typhoeus_request.on_body do |chunk|
             next aborted if aborted
 
-            if buffer.size >= typhoeus_request.options[:maxfilesize]
+            @response_body_bytes += chunk.bytesize
+            if buffer.bytesize + chunk.bytesize >
+                typhoeus_request.options[:maxfilesize]
+
                 buffer.clear
                 next aborted = :abort
             end
@@ -876,6 +1033,28 @@ class Request < Message
 
             true
         end
+    end
+
+    def track_response_body_bytes( typhoeus_request )
+        typhoeus_request.on_body do |chunk|
+            @response_body_bytes += chunk.bytesize
+            true
+        end
+    end
+
+    def account_response_body_bytes
+        return if !policy || @response_body_bytes.to_i <= 0
+
+        policy.consume!(
+            :response_bytes, @response_body_bytes,
+            url: url, source: policy_source || :http
+        )
+        policy.consume!(
+            :decompressed_bytes, @response_body_bytes,
+            url: url, source: policy_source || :http
+        )
+    rescue Policy::BudgetExceeded
+        self.response.body = ''
     end
 
 end

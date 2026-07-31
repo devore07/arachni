@@ -25,6 +25,7 @@ class Error < Arachni::Error
 end
 
 require Options.paths.lib + 'component/options'
+require_relative '../trusted_local'
 
 # Handles checks, reports, path extractor checks, plug-ins, pretty much
 # every modular aspect of the framework.
@@ -88,6 +89,8 @@ class Manager < Hash
 
     WILDCARD = '*'
     EXCLUDE  = '-'
+
+    REQUIRED_METADATA = %i[name description author version].freeze
 
     # @return   [String]
     #   The path to the component library/directory.
@@ -390,24 +393,83 @@ class Manager < Hash
     end
 
     def load_from_path( path )
-        classes.each do |constant|
-            component = get_obj constant
-            if component.respond_to?( :shortname ) &&
-                component.shortname.to_s == path_to_name( path )
-                return component
-            end
+        require_trusted_path! path
+
+        if (component = named_component( classes, path ))
+            set_shortname component, path
+            return validate_metadata! component
         end
 
         pre = classes
         ::Kernel::load( path )
         post = classes
 
-        return if pre == post
+        added = post - pre
+        component = named_component( post, path )
+        component ||= get_obj( added.first ) if added.size == 1
+        fail Error, "Component '#{path_to_name( path )}' is incompatible." if !component
 
-        get_obj( (post - pre).first ).tap do |component|
-            next if !component.respond_to?( :shortname= )
-            component.shortname = path_to_name( path )
+        set_shortname component, path
+        validate_metadata! component
+    end
+
+    def require_trusted_path!( path )
+        if !path || !File.file?( path )
+            fail Error::NotFound, 'Component could not be found.'
         end
+
+        real_path = File.realpath path
+        return if bundled_roots.any? do |root|
+            real_path.start_with?( root + File::SEPARATOR )
+        end
+
+        TrustedLocal.require! 'Component code outside the bundled allowlist'
+    end
+
+    def bundled_roots
+        @bundled_roots ||= [
+            File.join( Arachni::Options.paths.root, 'components' ),
+            File.join( Arachni::Options.paths.root, 'spec', 'support', 'fixtures' )
+        ].select { |root| File.directory?( root ) }.map { |root| File.realpath root }
+    end
+
+    def validate_metadata!( component )
+        return component if !component.respond_to?( :info )
+
+        metadata = component.info
+        valid = metadata.is_a?( Hash ) &&
+            REQUIRED_METADATA.all? { |key| metadata.key?( key ) } &&
+            %i[name description version].all? do |key|
+                metadata[key].is_a?( String )
+            end &&
+            valid_authors?( metadata[:author] )
+
+        return component if valid
+
+        fail Error,
+             "Component '#{component}' has incompatible metadata."
+    end
+
+    def valid_authors?( authors )
+        authors = [authors].flatten
+        authors.any? && authors.all? do |author|
+            author.is_a?( String )
+        end
+    end
+
+    def named_component( constants, path )
+        expected = path_to_name path
+        constants.map { |constant| get_obj constant }.find do |component|
+            name = component.shortname.to_s if component.respond_to?( :shortname )
+            name = component.name.to_s.split( '::' ).last.
+                gsub( /([A-Z]+)([A-Z][a-z])/, '\\1_\\2' ).
+                gsub( /([a-z\d])([A-Z])/, '\\1_\\2' ).downcase if name.to_s.empty?
+            name == expected
+        end
+    end
+
+    def set_shortname( component, path )
+        component.shortname = path_to_name( path ) if component.respond_to?( :shortname= )
     end
 
     def classes

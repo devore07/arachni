@@ -166,9 +166,13 @@ module Audit
 
         state.status = :scanning if !pausing?
 
-        push_to_url_queue( options.url )
-        options.scope.extend_paths.each { |url| push_to_url_queue( url ) }
-        options.scope.restrict_paths.each { |url| push_to_url_queue( url, true ) }
+        push_to_url_queue options.url, source: :seed
+        options.scope.extend_paths.each do |url|
+            push_to_url_queue url, source: :seed
+        end
+        options.scope.restrict_paths.each do |url|
+            push_to_url_queue url, true, source: :seed
+        end
 
         # Initialize the BrowserCluster.
         browser_cluster

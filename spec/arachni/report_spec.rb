@@ -188,7 +188,7 @@ describe Arachni::Report do
         end
         it 'returns the start finish of the scan' do
             expect(report.finish_datetime.to_s).to eq(
-                Factory[:report_data][:finish_datetime].to_s
+                report_data[:finish_datetime].to_s
             )
         end
         context 'when no start datetime info has been provided' do
@@ -266,6 +266,8 @@ describe Arachni::Report do
                 finish_datetime: report.finish_datetime.to_s,
                 delta_time:      report.delta_time,
                 issues:          report.issues.map(&:to_h),
+                browser_events:  [],
+                policy:          {},
                 plugins:         {
                     plugin_name: {
                         results: 'stuff',

@@ -21,7 +21,7 @@ class Arachni::Reporters::AP < Arachni::Reporter::Base
         print_line
         print_status 'Awesome printing Report as a Hash...'
 
-        ap report.to_hash
+        ap artifact.to_h
 
         print_status 'Done!'
     end

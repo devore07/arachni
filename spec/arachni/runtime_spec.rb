@@ -1,11 +1,11 @@
 require 'spec_helper'
 
 describe Arachni::Runtime do
-    def options_with( page_limit )
+    def options_with( page_limit, url = 'http://example.com/' )
         Arachni::Options.copy.tap do |options|
             options.scope.page_limit = page_limit
             options.browser_cluster.pool_size = 0
-            options.url = 'http://example.com/'
+            options.url = url
         end
     end
 
@@ -36,8 +36,11 @@ describe Arachni::Runtime do
     end
 
     it 'routes a framework queue through its runtime' do
-        first  = Arachni::Framework.new options_with( 1 )
-        second = Arachni::Framework.new options_with( 2 )
+        first  = Arachni::Framework.new options_with( 1, 'http://first.example/' )
+        second = Arachni::Framework.new options_with( 2, 'http://second.example/' )
+        [first, second].each do |framework|
+            framework.runtime.policy.resolver = ->( _ ) { ['93.184.216.34'] }
+        end
 
         expect(first.push_to_url_queue( 'http://first.example/', true )).to be_truthy
         expect(second.push_to_url_queue( 'http://second.example/', true )).to be_truthy

@@ -8,6 +8,7 @@
 
 require 'arachni/rpc'
 require_relative '../serializer'
+require_relative '../../trusted_local'
 
 module Arachni
 module RPC
@@ -28,6 +29,8 @@ class Base < Client
     # @param    [String]    token
     #   Optional authentication token.
     def initialize( options, url, token = nil )
+        TrustedLocal.require! 'Legacy RPC/distributed execution'
+
         @url = url
 
         socket, host, port = nil

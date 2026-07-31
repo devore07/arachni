@@ -8,6 +8,8 @@
 
 module Arachni
 
+require_relative 'policy'
+
 # Owns the mutable resources for one scan.
 class Runtime
     include Utilities
@@ -18,9 +20,11 @@ class Runtime
     attr_reader :data
     attr_reader :state
     attr_reader :http
+    attr_reader :policy
     attr_reader :owned_paths
     attr_reader :signature_cache
     attr_reader :browser_asset_domains
+    attr_reader :browser_events
     attr_reader :random_seed
     attr_accessor :browser_cluster
     attr_accessor :platform_store
@@ -35,10 +39,13 @@ class Runtime
         @options     = options
         @owned_paths = Set.new
         @browser_asset_domains = Set.new
+        @browser_events = []
+        @browser_events_mutex = Mutex.new
         @random_seed = generate_token
         @signature_cache = {
             match: Support::Cache::LeastRecentlyPushed.new( 10_000 )
         }
+        @policy = Policy.new options
 
         activate do
             @data  = Data::Store.new
@@ -58,6 +65,19 @@ class Runtime
     def processes
         require_relative 'processes/manager' if !defined?( Processes::Manager )
         @processes ||= activate { Processes::Manager.send :new, self }
+    end
+
+    def record_browser_event( event )
+        @browser_events_mutex.synchronize do
+            @browser_events << event
+            @browser_events.shift while
+                @browser_events.size > options.policy.browser_event_limit
+        end
+        event
+    end
+
+    def browser_events
+        @browser_events_mutex.synchronize { @browser_events.map(&:dup).freeze }
     end
 
     def own_path( path )
@@ -95,6 +115,7 @@ class Runtime
         data.framework.page_queue.clear
         data.framework.url_queue.clear
         data.framework.rpc.clear
+        @browser_events_mutex.synchronize { @browser_events.clear }
         owned_paths.to_a.reverse_each { |path| release_path path }
         true
     end

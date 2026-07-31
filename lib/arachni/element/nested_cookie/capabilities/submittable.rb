@@ -24,6 +24,8 @@ module Submittable
         options[:performer] ||= self
 
         options[:raw_parameters] ||= raw_inputs
+        options[:policy_mutation] = mutation? \
+            if !options.include?( :policy_mutation )
 
         http_request( options, &block )
     end

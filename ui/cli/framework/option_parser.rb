@@ -71,6 +71,44 @@ class OptionParser < UI::CLI::OptionParser
         separator ''
         separator 'Scope'
 
+        on( "--policy-mode #{OptionGroups::Policy::MODES.join(',')}", String,
+            'Select passive, safe-active, or explicitly invasive behavior.',
+            "(Default: #{options.policy.mode.to_s.tr('_', '-')})"
+        ) do |mode|
+            options.policy.mode = mode
+        end
+
+        on( '--policy-sensitive-path PATH', String,
+            'Skip a path prefix in safe-active mode.',
+            '(Can be used multiple times.)'
+        ) do |path|
+            options.policy.sensitive_paths |= [path]
+        end
+
+        OptionGroups::Policy::BUDGETS.each_key do |name|
+            flag = name.to_s.tr( '_', '-' )
+            on( "--policy-#{flag} LIMIT", Integer,
+                "Set the per-scan #{flag} budget.",
+                "(Default: #{options.policy.send(name)})"
+            ) do |limit|
+                options.policy.send "#{name}=", limit
+            end
+        end
+
+        on( '--policy-allow-private-range CIDR', String,
+            'Explicitly allow an internal target CIDR.',
+            '(Can be used multiple times; metadata and link-local remain denied.)'
+        ) do |range|
+            options.policy.allowed_private_ranges |= [range]
+        end
+
+        on( '--policy-allow-port PORT', Integer,
+            'Allow a target port in addition to the seed URL port.',
+            '(Can be used multiple times.)'
+        ) do |port|
+            options.policy.allowed_ports |= [port]
+        end
+
         on( '--scope-include-pattern PATTERN', String,
             'Only include resources whose path/action matches PATTERN.',
             '(Can be used multiple times.)'

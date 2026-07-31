@@ -119,12 +119,12 @@ describe Arachni::Options do
             expect(subject.url).to eq('https://test.com/')
         end
 
-        context 'when passed reserved host' do
+        context 'when passed a loopback host' do
             %w(localhost 127.0.0.1 127.0.0.2 127.1.1.1).each do |hostname|
                 context hostname do
-                    it "raises #{described_class::Error::ReservedHostname}" do
-                        expect { subject.url = "http://#{hostname}" }.to raise_error
-                            described_class::Error::ReservedHostname
+                    it 'leaves authorization to the target policy' do
+                        subject.url = "http://#{hostname}"
+                        expect(subject.url).to eq("http://#{hostname}/")
                     end
                 end
             end
