@@ -38,12 +38,32 @@ class Snapshot
 
 class <<self
 
-    attr_accessor :metadata
-    attr_accessor :location
+    def metadata
+        runtime = Runtime.current if defined?( Runtime )
+        runtime ? runtime.snapshot_metadata : @metadata
+    end
 
-    def reset
-        @metadata = nil
-        @location = nil
+    def metadata=( value )
+        runtime = Runtime.current if defined?( Runtime )
+        if runtime
+            runtime.snapshot_metadata = value
+        else
+            @metadata = value
+        end
+    end
+
+    def location
+        runtime = Runtime.current if defined?( Runtime )
+        runtime ? runtime.snapshot_location : @location
+    end
+
+    def location=( value )
+        runtime = Runtime.current if defined?( Runtime )
+        if runtime
+            runtime.snapshot_location = value
+        else
+            @location = value
+        end
     end
 
     def restored?
@@ -86,8 +106,8 @@ class <<self
             Data.load( "#{directory}/data/" )
             State.load( "#{directory}/state/" )
 
-            @location = snapshot
-            @metadata = metadata
+            self.location = snapshot
+            self.metadata = metadata
             self
         rescue Error::InvalidFile
             raise
@@ -437,6 +457,5 @@ class <<self
 
 end
 
-reset
 end
 end

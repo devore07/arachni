@@ -70,11 +70,6 @@ module Timeout
     }
 
     class <<self
-        def reset
-            State.audit.metadata.delete :timeout
-            deduplicate
-        end
-
         def deduplicate?
             state[:deduplicate]
         end

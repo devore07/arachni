@@ -26,7 +26,6 @@ describe Arachni::Element::Cookie::DOM do
 
     after :each do
         @framework.clean_up
-        @framework.reset
     end
 
     let(:auditor) { @auditor }

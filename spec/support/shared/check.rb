@@ -20,7 +20,7 @@ shared_examples_for 'check' do
     end
 
     before( :each ) do
-        reset_framework
+        @f = nil
         options.url = @url
 
         framework.http.headers['User-Agent'] = 'arachni_user'
@@ -53,7 +53,7 @@ shared_examples_for 'check' do
         @issues.clear
         process_kill_reactor
         framework.clean_up
-        framework.reset
+        @f = nil
     end
 
     describe '.info' do

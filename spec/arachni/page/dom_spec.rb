@@ -25,7 +25,7 @@ describe Arachni::Page::DOM do
 
     after( :each ) do
         Arachni::Options.reset
-        Arachni::Framework.reset
+        # The per-example runtime owns scanner state.
         @browser.shutdown if @browser
         @browser = nil
     end

@@ -19,7 +19,13 @@ class Runtime
     attr_reader :state
     attr_reader :http
     attr_reader :owned_paths
+    attr_reader :signature_cache
+    attr_reader :browser_asset_domains
+    attr_reader :random_seed
     attr_accessor :browser_cluster
+    attr_accessor :platform_store
+    attr_accessor :snapshot_location
+    attr_accessor :snapshot_metadata
 
     def self.current
         Thread.current[THREAD_KEY]
@@ -28,6 +34,11 @@ class Runtime
     def initialize( options )
         @options     = options
         @owned_paths = Set.new
+        @browser_asset_domains = Set.new
+        @random_seed = generate_token
+        @signature_cache = {
+            match: Support::Cache::LeastRecentlyPushed.new( 10_000 )
+        }
 
         activate do
             @data  = Data::Store.new
@@ -44,14 +55,9 @@ class Runtime
         Thread.current[THREAD_KEY] = previous
     end
 
-    def wrap( callable = nil, &block )
-        callable ||= block
-        proc { |*args| activate { callable.call *args } }
-    end
-
     def processes
         require_relative 'processes/manager' if !defined?( Processes::Manager )
-        @processes ||= Processes::Manager.send :new
+        @processes ||= activate { Processes::Manager.send :new, self }
     end
 
     def own_path( path )
@@ -76,6 +82,8 @@ class Runtime
     end
 
     def clean_up
+        return activate { clean_up } if self.class.current != self
+
         http.abort
 
         if browser_cluster
@@ -84,6 +92,9 @@ class Runtime
         end
 
         exception_jail( false ) { @processes.stop_all } if @processes
+        data.framework.page_queue.clear
+        data.framework.url_queue.clear
+        data.framework.rpc.clear
         owned_paths.to_a.reverse_each { |path| release_path path }
         true
     end

@@ -9,7 +9,7 @@
 class Arachni::Reporters::Foo < Arachni::Reporter::Base
 
     def run
-        File.open( "foo", "w" ) {}
+        File.open( File.join( Dir.tmpdir, 'foo' ), 'w' ) {}
     end
 
     def self.info

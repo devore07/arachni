@@ -154,6 +154,9 @@ class Browser
         end
 
         def asset_domains
+            runtime = Runtime.current if defined?( Runtime )
+            return runtime.browser_asset_domains if runtime
+
             @asset_domains ||= Set.new
         end
 
@@ -1095,7 +1098,12 @@ class Browser
             "#{Options.paths.tmpdir}/Arachni_Chrome_#{self.object_id}/"
         FileUtils.rm_rf @profile_directory
         FileUtils.mkdir @profile_directory
-        @runtime.own_path @profile_directory if @runtime
+        if @runtime
+            @runtime.own_path @profile_directory
+        else
+            profile_directory = @profile_directory
+            at_exit { FileUtils.rm_rf profile_directory }
+        end
 
         @selenium = Selenium::WebDriver.for(
             :chrome,

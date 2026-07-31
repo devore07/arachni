@@ -8,7 +8,7 @@ shared_examples_for 'framework' do
     end
 
     before( :each ) do
-        reset_options
+        @options = reset_options
         @options.paths.reporters = fixtures_path + '/reporters/manager_spec/'
         @options.paths.checks    = fixtures_path + '/signature_check/'
 
@@ -19,7 +19,7 @@ shared_examples_for 'framework' do
         File.delete( @snapshot ) rescue nil
 
         @f.clean_up
-        @f.reset
+        @f = nil
     end
 
     subject { @f }

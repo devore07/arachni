@@ -12,7 +12,7 @@ describe Arachni::Report do
     end
 
     let( :report_data ) { Factory[:report_data] }
-    let( :report ) { Factory[:report] }
+    let( :report ) { Arachni::Report.new report_data }
     let( :report_empty ) { Factory[:report_empty] }
     let( :passive_issue ) { Factory[:passive_issue] }
     let( :active_issue ) { Factory[:active_issue] }

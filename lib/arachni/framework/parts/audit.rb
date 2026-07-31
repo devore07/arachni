@@ -52,8 +52,8 @@ module Audit
 
         @current_url = ''
 
-        reset_session
-        reset_trainer
+        initialize_session
+        initialize_trainer
     end
 
     # @note Will update the {HTTP::Client#cookie_jar} with {Page#cookie_jar}.

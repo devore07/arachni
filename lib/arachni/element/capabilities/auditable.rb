@@ -39,15 +39,6 @@ module Auditable
         skip_like:     nil
     }
 
-    # Empties the de-duplication/uniqueness look-up table.
-    #
-    # Unless you're sure you need this, set the :redundant flag to true when
-    # calling audit methods to bypass it.
-    def Auditable.reset
-        State.audit.clear
-    end
-    reset
-
     # @param    [Block] block
     #   Block to decide whether an element should be skipped or not.
     #

@@ -150,10 +150,12 @@ class Framework < ::Arachni::Framework
         # Start the scan  -- we can't block the RPC server so we're using a Thread.
         # Thread.abort_on_exception = true
         Thread.new do
-            if !solo?
-                multi_run
-            else
-                super
+            runtime.activate do
+                if !solo?
+                    multi_run
+                else
+                    super
+                end
             end
         end
 
@@ -212,7 +214,7 @@ class Framework < ::Arachni::Framework
     #
     # @private
     def issues
-        Data.issues.sort.map(&:to_rpc_data)
+        runtime.data.issues.sort.map(&:to_rpc_data)
     end
 
     # @return   [Array<Hash>]
@@ -220,7 +222,7 @@ class Framework < ::Arachni::Framework
     #
     # @see #issues
     def issues_as_hash
-        Data.issues.sort.map(&:to_h)
+        runtime.data.issues.sort.map(&:to_h)
     end
 
     # @return   [String]
@@ -253,6 +255,7 @@ class Framework < ::Arachni::Framework
     private
 
     def prepare
+        return runtime.activate { prepare } if Runtime.current != runtime
         return if @prepared
         super
         @prepared = true

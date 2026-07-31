@@ -10,7 +10,7 @@ describe Arachni::HTTP::Request do
     end
 
     before( :each ) do
-        @opts.reset
+        @opts = Arachni::Options.instance.reset
         @opts.audit.links = true
         @opts.url  = @url
         @http.reset

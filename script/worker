@@ -328,6 +328,14 @@ action_main() {
                 spec/arachni/check/auditor_spec.rb:115:123 \
                 spec/arachni/element/capabilities/analyzable/timeout_spec.rb:158 \
                 --fail-fast
+            bundle exec rspec \
+                spec/arachni/component/manager_spec.rb \
+                spec/arachni/check/manager_spec.rb \
+                spec/arachni/plugin/manager_spec.rb \
+                spec/arachni/reporter/manager_spec.rb \
+                spec/arachni/platform/manager_spec.rb \
+                spec/arachni/snapshot_spec.rb \
+                --fail-fast
             ;;
         secrets-check)
             bundle exec rspec \

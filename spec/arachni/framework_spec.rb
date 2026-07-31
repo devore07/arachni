@@ -14,15 +14,15 @@ describe Arachni::Framework do
                 expect(ran).to be_truthy
             end
 
-            it 'resets the framework' do
-                expect(Arachni::Checks.constants.include?( :Signature )).to be_falsey
+            it 'cleans up the framework' do
+                framework = nil
 
                 Arachni::Framework.new do |f|
+                    framework = f
                     expect(f.checks.load_all).to eq(%w(signature))
-                    expect(Arachni::Checks.constants.include?( :Signature )).to be_truthy
                 end
 
-                expect(Arachni::Checks.constants.include?( :Signature )).to be_falsey
+                expect(framework.status).to eq(:cleanup)
             end
 
             context 'when an exception is raised' do

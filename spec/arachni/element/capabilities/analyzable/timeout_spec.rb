@@ -7,7 +7,7 @@ describe Arachni::Element::Capabilities::Analyzable::Timeout do
         Arachni::Element::Capabilities::Analyzable.timeout_audit_run
     end
 
-    before :all do
+    before :each do
         Arachni::Options.url = @url = web_server_url_for( :timeout )
         Arachni::Options.audit.elements :links
 
@@ -24,7 +24,7 @@ describe Arachni::Element::Capabilities::Analyzable::Timeout do
     end
 
     after :each do
-        @framework.reset
+        @framework.clean_up
     end
 
     let(:framework) { @framework }

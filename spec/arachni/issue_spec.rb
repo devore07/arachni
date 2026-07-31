@@ -51,15 +51,18 @@ describe Arachni::Issue do
             Arachni::Options.audit.elements :links, :forms, :cookies
 
             issue = nil
+            url = "#{web_server_url_for( :auditor )}/link"
             Arachni::Framework.new do |f|
-                f.options.url = "#{web_server_url_for( :auditor )}/link"
+                f.options.url = url
                 f.checks.load :signature
 
                 f.run
                 issue = f.report.issues.first
             end
 
+            options = Arachni::Options.to_h
             expect(issue.recheck).to eq(issue)
+            expect(Arachni::Options.to_h).to eq(options)
         end
     end
 

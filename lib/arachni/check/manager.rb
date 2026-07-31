@@ -37,8 +37,6 @@ class Manager < Arachni::Component::Manager
 
     # @param    [Arachni::Framework]  framework
     def initialize( framework )
-        self.class.reset
-
         @framework = framework
         super( @framework.options.paths.checks, NAMESPACE )
     end
@@ -129,13 +127,6 @@ class Manager < Arachni::Component::Manager
         check_new.clean_up
 
         true
-    end
-
-    def self.reset
-        remove_constants( NAMESPACE )
-    end
-    def reset
-        self.class.reset
     end
 
 end

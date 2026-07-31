@@ -81,7 +81,7 @@ shared_examples_for 'auditable' do
             run
             expect(audited).to be_truthy
 
-            Arachni::Element::Capabilities::Auditable.reset
+            Arachni::State.audit.clear
             Arachni::Element::Capabilities::Auditable.skip_like do
                 true
             end
@@ -98,7 +98,7 @@ shared_examples_for 'auditable' do
             run
             expect(called).to be_truthy
 
-            Arachni::Element::Capabilities::Auditable.reset
+            Arachni::State.audit.clear
             Arachni::Element::Capabilities::Auditable.skip_like do |element|
                 !!element.affected_input_name
             end
@@ -776,7 +776,7 @@ shared_examples_for 'auditable' do
                 run
                 expect(ran).to be_truthy
 
-                Arachni::Element::Capabilities::Auditable.reset
+                Arachni::State.audit.clear
 
                 def auditor.skip?( elem )
                     true
@@ -787,7 +787,7 @@ shared_examples_for 'auditable' do
                 run
                 expect(ran).to be_falsey
 
-                Arachni::Element::Capabilities::Auditable.reset
+                Arachni::State.audit.clear
 
                 def auditor.skip?( elem )
                     false
@@ -807,7 +807,7 @@ shared_examples_for 'auditable' do
                 run
                 expect(ran).to be_truthy
 
-                Arachni::Element::Capabilities::Auditable.reset
+                Arachni::State.audit.clear
 
                 def auditable.skip?( elem )
                     true
@@ -818,7 +818,7 @@ shared_examples_for 'auditable' do
                 run
                 expect(ran).to be_falsey
 
-                Arachni::Element::Capabilities::Auditable.reset
+                Arachni::State.audit.clear
 
                 def auditable.skip?( elem )
                     false

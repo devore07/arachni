@@ -32,11 +32,15 @@ class ActiveOptions
 
     # @see Arachni::Options#set
     def set( options )
+        if Runtime.current != @framework.runtime
+            return @framework.runtime.activate { set options }
+        end
+
         @options.set( options )
 
         if @framework.running?
 
-            HTTP::Client.reset_options
+            @framework.http.reset_options
 
             # Scope may have been updated.
             @framework.sitemap.reject! { |k, v| Utilities.skip_path? k }
@@ -47,7 +51,7 @@ class ActiveOptions
 
         # Only mess with HTTP state if this is the pre-run config.
         else
-            HTTP::Client.reset false
+            @framework.http.reset false
         end
 
         true

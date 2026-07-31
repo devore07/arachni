@@ -37,30 +37,11 @@ module State
                         block.call framework
                     ensure
                         framework.clean_up
-                        framework.reset
                     end
                 end
             end
 
             framework
-        end
-
-        # @note You should first reset {Arachni::Options}.
-        #
-        # Resets everything and allows the framework environment to be re-used.
-        def reset
-            Arachni::State.clear
-            Arachni::Data.clear
-
-            Arachni::Platform::Manager.reset
-            Arachni::Check::Auditor.reset
-            ElementFilter.reset
-            Element::Capabilities::Auditable.reset
-            Element::Capabilities::Analyzable.reset
-            Arachni::Check::Manager.reset
-            Arachni::Plugin::Manager.reset
-            Arachni::Reporter::Manager.reset
-            HTTP::Client.reset
         end
     end
 
@@ -142,34 +123,8 @@ module State
     end
 
     # @private
-    def reset_trainer
+    def initialize_trainer
         @trainer = Trainer.new( self )
-    end
-
-    # @note Prefer this from {.reset} if you already have an instance.
-    # @note You should first reset {Arachni::Options}.
-    #
-    # Resets everything and allows the framework to be re-used.
-    def reset
-        return runtime.activate { reset } if Runtime.current != runtime
-
-        @cleaned_up  = false
-        @browser_job = nil
-
-        @failures.clear
-        @retries.clear
-
-        # This needs to happen before resetting the other components so they
-        # will be able to put in their hooks.
-        self.class.reset
-
-        clear_observers
-        reset_trainer
-        reset_session
-
-        @checks.clear
-        @reporters.clear
-        @plugins.clear
     end
 
     # @return   [State::Framework]
@@ -323,6 +278,8 @@ module State
     # @return   [String,nil]
     #   Path to the state file `wait` is `true`, `nil` otherwise.
     def suspend( wait = true )
+        return runtime.activate { suspend wait } if Runtime.current != runtime
+
         state.suspend( wait )
         return snapshot_path if wait
         nil
@@ -358,7 +315,7 @@ module State
         Snapshot.restored? ? @plugins.restore : @plugins.run
     end
 
-    def reset_session
+    def initialize_session
         @session.clean_up if @session
         @session = Session.new
     end

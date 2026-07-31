@@ -2,7 +2,7 @@ require 'spec_helper'
 
 describe Arachni::Element::Capabilities::Analyzable::Signature do
 
-    before :all do
+    before :each do
         Arachni::Options.url = @url = web_server_url_for( :signature )
         Arachni::Options.audit.elements :links
 
@@ -20,7 +20,7 @@ describe Arachni::Element::Capabilities::Analyzable::Signature do
     describe '#signature_analysis' do
         before do
             @seed = 'my_seed'
-            Arachni::Framework.reset
+            Arachni::State.audit.clear
         end
 
         context 'when the element action matches a skip rule' do

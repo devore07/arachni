@@ -18,16 +18,6 @@ module Analyzable
     include Timeout
     include Differential
 
-    # Empties the de-duplication/uniqueness look-up table.
-    #
-    # Unless you're sure you need this, set the :redundant flag to true
-    # when calling audit methods to bypass it.
-    def Analyzable.reset
-        Differential.reset
-        Timeout.reset
-    end
-    reset
-
     def self.has_timeout_candidates?
         Timeout.has_candidates?
     end

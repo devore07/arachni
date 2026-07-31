@@ -36,10 +36,6 @@ module Check
 #
 # @author Tasos "Zapotek" Laskos <tasos.laskos@arachni-scanner.com>
 module Auditor
-    def self.reset
-        audited.clear
-    end
-
     def self.has_timeout_candidates?
         Element::Capabilities::Analyzable.has_timeout_candidates?
     end

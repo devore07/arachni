@@ -2,14 +2,14 @@ require 'spec_helper'
 
 describe Arachni::Check::Manager do
 
-    before( :all ) do
+    before( :each ) do
         @framework = Arachni::Framework.new
         @checks    = @framework.checks
     end
 
     after(:each) do
         @checks.clear
-        @framework.reset
+        @framework.clean_up
     end
 
     let(:page) { Arachni::Page.from_url( url ) }
@@ -29,7 +29,6 @@ describe Arachni::Check::Manager do
         context 'when the check contains invalid platforms' do
             it "raises #{described_class::Error::InvalidPlatforms}" do
                 checks.clear
-                checks.reset
 
                 Arachni::Options.paths.checks = fixtures_path + 'check_with_invalid_platforms/'
                 checks = Arachni::Framework.new.checks

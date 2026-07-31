@@ -33,6 +33,19 @@ describe 'Concurrent scan runtimes' do
         end
     end
 
+    def scan_result( framework )
+        framework.run
+        {
+            issues: framework.runtime.data.issues.map do |issue|
+                [issue.name, issue.vector.type, issue.affected_input_name]
+            end.sort,
+            sitemap: framework.sitemap.sort,
+            status:  framework.status
+        }
+    ensure
+        framework.clean_up if framework
+    end
+
     def spawn_ready_child
         reader, writer = IO.pipe
         pid = Process.spawn(
@@ -87,14 +100,13 @@ describe 'Concurrent scan runtimes' do
 
         second_count   = second.http.request_count
         second_cookies = second.http.cookies.map(&:to_h)
-        first.reset
+        first.runtime.clean_up
 
         expect(second.http.request_count).to eq(second_count)
         expect(second.http.cookies.map(&:to_h)).to eq(second_cookies)
     ensure
         [first, second].compact.each do |framework|
             framework.clean_up
-            framework.reset
         end
     end
 
@@ -118,6 +130,37 @@ describe 'Concurrent scan runtimes' do
             to eq(['proxy-0.example:8000', 'proxy-1.example:8001'])
         expect(requests.map { |request| request[:userpwd] }).
             to eq(['one:one', 'two:two'])
+    end
+
+    it 'keeps proxy worker threads in their owning runtimes' do
+        observed = Queue.new
+        runtimes = %w(first second).map do |label|
+            Arachni::Runtime.new(scan_options( label, nil, nil )).tap do |runtime|
+                runtime.http.headers['X-Runtime'] = label
+            end
+        end
+        proxies = runtimes.map do |runtime|
+            runtime.activate do
+                Arachni::HTTP::ProxyServer.new(
+                    request_handler: proc do |request, response|
+                        observed << request.headers['X-Runtime']
+                        response.code = 200
+                        response.body = 'ok'
+                        false
+                    end
+                ).tap(&:start_async)
+            end
+        end
+
+        proxies.map do |proxy|
+            Thread.new do
+                Typhoeus::Request.get @url, proxy: proxy.url
+            end
+        end.each(&:value)
+
+        expect([observed.pop, observed.pop].sort).to eq(%w(first second))
+    ensure
+        proxies.to_a.each(&:shutdown)
     end
 
     it 'isolates concurrent queues, findings, metrics and status' do
@@ -150,8 +193,31 @@ describe 'Concurrent scan runtimes' do
     ensure
         [first, second].compact.each do |framework|
             framework.clean_up
-            framework.reset
         end
+    end
+
+    it 'produces identical isolated results in parallel and sequential scans' do
+        configurations = [[:links, :forms, :cookies], [:links]]
+
+        parallel = Timeout.timeout( 20 ) do
+            configurations.map do |elements|
+                Thread.new { scan_result finding_scan( elements ) }
+            end.map(&:value)
+        end
+        sequential = configurations.map do |elements|
+            scan_result finding_scan( elements )
+        end
+
+        expect(parallel).to eq(sequential)
+    end
+
+    it 'restarts with a fresh runtime instead of resetting process state' do
+        first  = finding_scan([:links, :forms])
+        result = scan_result first
+        second = finding_scan([:links, :forms])
+
+        expect(second.runtime).not_to equal(first.runtime)
+        expect(scan_result( second )).to eq(result)
     end
 
     it 'isolates audit limits, skip callbacks and timeout candidates' do
@@ -240,8 +306,12 @@ describe 'Concurrent scan runtimes' do
         expect(File.exist?( queue_path )).to be false
         expect(process_alive?( pid )).to be false
         expect(framework.runtime.browser_cluster).to be_nil
+
+        replacement = finding_scan([:links])
+        expect(scan_result( replacement )[:issues].size).to eq(1)
     ensure
         framework.clean_up if framework
+        replacement.clean_up if replacement
         Process.kill( 'KILL', pid ) if pid && process_alive?( pid )
     end
 

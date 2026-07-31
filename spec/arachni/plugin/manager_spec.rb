@@ -7,7 +7,7 @@ describe Arachni::Plugin::Manager do
     end
 
     after( :each ) do
-        @framework.reset
+        @framework.clean_up
         reset_options
     end
 
@@ -16,7 +16,7 @@ describe Arachni::Plugin::Manager do
 
     describe '#suspend' do
         before :each do
-            Arachni::Options.plugins['suspendable'] = {
+            @framework.options.plugins['suspendable'] = {
                 'my_option' => 'my value'
             }
 
@@ -26,7 +26,7 @@ describe Arachni::Plugin::Manager do
             sleep 2
             subject.suspend
         end
-        let(:state) { Arachni::State.plugins.runtime }
+        let(:state) { subject.state.runtime }
 
         it 'stores plugin options' do
             expect(state[:suspendable][:options]).to eq({
@@ -46,7 +46,7 @@ describe Arachni::Plugin::Manager do
 
     describe '#restore' do
         before :each do
-            Arachni::Options.plugins['suspendable'] = {
+            @framework.options.plugins['suspendable'] = {
                 'my_option' => 'my value'
             }
 
@@ -58,7 +58,7 @@ describe Arachni::Plugin::Manager do
 
             subject.killall
         end
-        let(:state) { Arachni::State.plugins.runtime }
+        let(:state) { subject.state.runtime }
 
         it 'restores plugin options' do
             subject.restore
@@ -126,7 +126,7 @@ describe Arachni::Plugin::Manager do
 
         context 'when plugins have :priority' do
             before( :each ) do
-                @framework.reset
+                @framework.clean_up
 
                 Arachni::Options.paths.plugins = "#{fixtures_path}/plugins_with_priorities/"
 
@@ -256,26 +256,9 @@ describe Arachni::Plugin::Manager do
 
     describe '#results' do
         it "delegates to ##{Arachni::Data::Plugins}#results" do
-            expect(Arachni::Data.plugins.results.object_id).to eq(
+            expect(@framework.runtime.data.plugins.results.object_id).to eq(
                 subject.results.object_id
             )
-        end
-    end
-
-    describe '#reset' do
-        it 'calls #kill' do
-            expect(subject).to receive(:killall).at_least(1).times
-            subject.reset
-        end
-
-        it 'calls #clear' do
-            expect(subject).to receive(:clear).at_least(1).times
-            subject.reset
-        end
-
-        it 'calls .reset' do
-            expect(described_class).to receive(:reset).at_least(1).times
-            subject.reset
         end
     end
 

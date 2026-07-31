@@ -11,7 +11,7 @@ shared_examples_for 'wavsep' do
     end
 
     after :each do
-        @framework.reset
+        @framework.clean_up
         process_kill_reactor
     end
 

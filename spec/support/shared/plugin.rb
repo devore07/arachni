@@ -13,7 +13,7 @@ shared_examples_for 'plugin' do
         framework.plugins.load @name
     end
     after( :each ) do
-        framework.reset
+        framework.clean_up
     end
 
     def results

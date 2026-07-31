@@ -280,26 +280,15 @@ class Manager < Arachni::Component::Manager
     end
 
     def state
-        State.plugins
+        @framework.runtime.state.plugins
     end
 
     def data
-        Data.plugins
+        @framework.runtime.data.plugins
     end
 
     def results
         data.results
-    end
-
-    def self.reset
-        State.plugins.clear
-        Data.plugins.clear
-        remove_constants( NAMESPACE )
-    end
-    def reset
-        killall
-        clear
-        self.class.reset
     end
 
 end

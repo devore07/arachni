@@ -22,11 +22,9 @@ def reset_options
     opts
 end
 
-def reset_all
+def prepare_spec_context
     Arachni::UI::Output.reset_output_options
-    Arachni::Framework.reset
     reset_options
-    Arachni::HTTP::Client.reset
 end
 
 def cleanup_owned_processes

@@ -40,7 +40,6 @@ describe Arachni::Element::UIInput::DOM do
 
     after :each do
         @framework.clean_up
-        @framework.reset
     end
 
     subject { element }

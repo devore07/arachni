@@ -6,7 +6,6 @@ shared_examples_for 'with_auditor' do
 
     after :each do
         @framework.clean_up
-        @framework.reset
         reset_options
     end
 

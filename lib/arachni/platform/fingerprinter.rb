@@ -22,6 +22,10 @@ end
 class Fingerprinter
     include Utilities
 
+    class << self
+        attr_accessor :shortname
+    end
+
     # @return   [Page]
     #   Page to fingerprint.
     attr_reader :page

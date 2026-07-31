@@ -85,7 +85,7 @@ class Framework
 
     # @param    [Options]    options
     # @param    [Block]      block
-    #   Block to be passed a {Framework} instance which will then be {#reset}.
+    #   Block to be passed a {Framework} instance which will then be cleaned up.
     def initialize( options = nil, &block )
         Encoding.default_external = 'BINARY'
         Encoding.default_internal = 'BINARY'
@@ -97,14 +97,12 @@ class Framework
             # Initialize the Parts.
             super()
 
-            # Little helper to run a piece of code and reset the framework to be
-            # ready to be reused.
+            # Little helper to run a piece of code and release its scan resources.
             if block_given?
                 begin
                     block.call self
                 ensure
                     clean_up
-                    reset
                 end
             end
         end

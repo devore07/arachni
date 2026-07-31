@@ -52,7 +52,15 @@ RSpec.configure do |config|
 
     config.before( :all ) do
         cleanup_owned_processes
-        reset_all
+        prepare_spec_context
+    end
+
+    config.around( :each ) do |example|
+        options = Arachni::Options.copy Arachni::Options.global_instance
+        runtime = Arachni::Runtime.new options
+        runtime.activate { example.run }
+    ensure
+        runtime.clean_up if runtime
     end
 
     config.after( :context ) { cleanup_owned_processes }

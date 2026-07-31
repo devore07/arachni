@@ -2,7 +2,7 @@ shared_examples_for 'fingerprinter' do
     include_examples 'component'
 
     before :each do
-        Arachni::Platform::Manager.reset
+        Arachni::Platform::Manager.clear
     end
 
     def check_platforms( page )
@@ -12,7 +12,7 @@ shared_examples_for 'fingerprinter' do
     end
 
     def platforms_for( page )
-        Arachni::Platform::Manager.reset
+        Arachni::Platform::Manager.clear
         expect(page.platforms).to be_empty
 
         described_class.new( page ).run
