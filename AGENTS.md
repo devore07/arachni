@@ -7,10 +7,12 @@ Use the pinned disposable worker:
 
 ```sh
 ./script/worker build
+./script/worker clean-build
 ./script/worker help
 ./script/worker version
 ./script/worker fixture
 ./script/worker check
+./script/worker dependencies
 ./script/worker smoke
 ```
 
