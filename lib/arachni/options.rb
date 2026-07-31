@@ -11,6 +11,7 @@ require 'singleton'
 
 require_relative 'error'
 require_relative 'support/safe_yaml'
+require_relative 'support/secrets'
 require_relative 'trusted_local'
 require_relative 'utilities'
 
@@ -379,7 +380,7 @@ class Options
         hash.delete( 'url' ) if !hash['url']
         hash.delete( 'parsed_url' )
 
-        hash
+        Support::Secrets.protect hash
     end
 
     # @return    [Hash]
@@ -397,7 +398,7 @@ class Options
         hash.delete( :parsed_url )
         hash.delete(:paths)
 
-        hash.deep_clone
+        Support::Secrets.protect hash.deep_clone
     end
     alias :to_h :to_hash
 

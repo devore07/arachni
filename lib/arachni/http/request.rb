@@ -401,7 +401,9 @@ class Request < Message
         prepare_headers
 
         if (userpwd = (@username || Options.http.authentication_username))
+            userpwd = Support::Secrets.resolve userpwd
             if (passwd = (@password || Options.http.authentication_password))
+                passwd = Support::Secrets.resolve passwd
                 userpwd += ":#{passwd}"
             end
         end
@@ -434,9 +436,9 @@ class Request < Message
             ssl_verifyhost:  Options.http.ssl_verify_host ? 2 : 0,
             sslcert:         Options.http.ssl_certificate_filepath,
             sslcerttype:     Options.http.ssl_certificate_type,
-            sslkey:          Options.http.ssl_key_filepath,
+            sslkey:          Support::Secrets.resolve( Options.http.ssl_key_filepath ),
             sslkeytype:      Options.http.ssl_key_type,
-            sslkeypasswd:    Options.http.ssl_key_password,
+            sslkeypasswd:    Support::Secrets.resolve( Options.http.ssl_key_password ),
             cainfo:          Options.http.ssl_ca_filepath,
             capath:          Options.http.ssl_ca_directory,
             sslversion:      Options.http.ssl_version,
@@ -482,7 +484,8 @@ class Request < Message
             )
 
             if proxy_user_password
-                options[:proxyuserpwd] = proxy_user_password
+                options[:proxyuserpwd] =
+                    Support::Secrets.resolve( proxy_user_password )
             end
 
         elsif Options.http.proxy_host && Options.http.proxy_port
@@ -493,7 +496,8 @@ class Request < Message
 
             if Options.http.proxy_username && Options.http.proxy_password
                 options[:proxyuserpwd] =
-                    "#{Options.http.proxy_username}:#{Options.http.proxy_password}"
+                    "#{Support::Secrets.resolve( Options.http.proxy_username )}:" \
+                    "#{Support::Secrets.resolve( Options.http.proxy_password )}"
             end
         end
 
@@ -795,6 +799,8 @@ class Request < Message
     end
 
     def prepare_headers
+        self.headers = Support::Secrets.resolve_headers headers
+
         headers['User-Agent']      ||= Options.http.user_agent
         headers['Accept']          ||= 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
         headers['From']            ||= Options.authorized_by if Options.authorized_by
@@ -802,8 +808,12 @@ class Request < Message
 
         headers.each { |k, v| headers[k] = Header.encode( v ) if v }
 
-        final_cookies_hash = self.cookies
+        final_cookies_hash = Support::Secrets.resolve_values self.cookies
         final_raw_cookies  = self.raw_cookies
+        final_raw_cookies.each do |cookie|
+            Support::Secrets.remember cookie.value.to_s
+            Support::Secrets.remember cookie.raw_value.to_s
+        end
 
         if headers['Cookie']
             final_raw_cookies_set = Set.new( final_raw_cookies.map(&:name) )

@@ -532,8 +532,9 @@ class Instance
             return false
         end
 
-        # Normalize this sucker to have symbols as keys.
-        opts = opts.my_symbolize_keys( false )
+        # Materialize secret values only after crossing into the scan worker;
+        # option setters retain references for later serialization.
+        opts = Support::Secrets.materialize( opts ).my_symbolize_keys( false )
 
         slaves      = opts.delete(:slaves) || []
         spawn_count = opts[:spawns]
@@ -743,7 +744,7 @@ class Instance
                 end
             end
 
-            block.call( data )
+            block.call Support::Secrets.redact( data )
         end
     end
 

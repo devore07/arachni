@@ -166,10 +166,10 @@ class Manager
         # considered local, in this case though they're necessary to provide
         # the same environment the processes.
         arachni_options[:paths] = Options.paths.to_h
-        encoded_arachni_options = Base64.strict_encode64( Marshal.dump( arachni_options ) )
+        encoded_arachni_options = encode_handoff arachni_options
 
         executable      = "#{Options.paths.executables}/#{executable}.rb"
-        encoded_options = Base64.strict_encode64( Marshal.dump( options ) )
+        encoded_options = encode_handoff options
         argv            = [executable, encoded_options]
 
         # Process.fork is faster, less stressful to the CPU and lets the parent
@@ -228,6 +228,14 @@ class Manager
     end
 
     private
+
+    def encode_handoff( data )
+        Support::Secrets.without_remembering do
+            Base64.strict_encode64(
+                Support::SafeData.dump( Support::Secrets.protect( data ) )
+            )
+        end
+    end
 
     def signal_process( signal, pid )
         Process.kill( signal, pid )

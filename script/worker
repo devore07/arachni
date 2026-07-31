@@ -291,6 +291,7 @@ action_main() {
         a4-check)
             bundle exec rspec \
                 spec/arachni/processes/manager_spec.rb \
+                spec/arachni/support/secrets_spec.rb \
                 spec/arachni/support/safe_data_spec.rb \
                 spec/arachni/support/safe_yaml_spec.rb \
                 spec/arachni/snapshot_spec.rb \
@@ -305,6 +306,32 @@ action_main() {
                 spec/arachni/data \
                 spec/arachni/state
             bundle exec rspec spec/arachni/option_groups/paths_spec.rb:111
+            ;;
+        secrets-check)
+            bundle exec rspec \
+                spec/arachni/support/secrets_spec.rb \
+                spec/arachni/option_groups/http_spec.rb \
+                spec/arachni/option_groups/rpc_spec.rb \
+                spec/arachni/issue_spec.rb \
+                spec/arachni/framework/parts/report_spec.rb \
+                spec/arachni/rpc/server/base_spec.rb \
+                --fail-fast
+            bundle exec rspec spec/arachni/rpc/server/output_spec.rb --fail-fast
+
+            (
+                cd "$scan_dir"
+                BUNDLE_GEMFILE=/opt/arachni/Gemfile \
+                    bundle exec rspec -I /opt/arachni/spec \
+                        /opt/arachni/spec/arachni/report_spec.rb --fail-fast
+            )
+
+            # ponytail: select changed REST adapters until the A3-baseline
+            # compression and RPC TLS regressions are repaired.
+            bundle exec rspec \
+                spec/arachni/rest/server_spec.rb:64 \
+                spec/arachni/rest/server_spec.rb:77 \
+                spec/arachni/rest/server_spec.rb:180 \
+                --fail-fast
             ;;
         legacy-converter-check)
             local converter_output converter_rc
@@ -427,6 +454,8 @@ Commands:
            Verify default denial and trusted-local opt-in for legacy paths.
   a4-check
            Verify process, persistence, configuration, and secret safety.
+  secrets-check
+           Verify secret references and redaction adapters.
   legacy-converter-check
            Verify bounded, confined handling for unsupported legacy snapshots.
   audit    Emit the locked-graph dependency audit as JSON.
@@ -459,7 +488,7 @@ case "${1:-}" in
     audit|sbom)
         run_worker "$1" "$RUNTIME_SECONDS" 0
         ;;
-    help|version|fixture|check|dependencies|unsafe-check|a4-check|legacy-converter-check|evidence-check|characterize|characterization-mutations)
+    help|version|fixture|check|dependencies|unsafe-check|a4-check|secrets-check|legacy-converter-check|evidence-check|characterize|characterization-mutations)
         run_worker "$1"
         ;;
     smoke)

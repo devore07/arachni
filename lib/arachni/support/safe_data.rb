@@ -65,6 +65,7 @@ module SafeData
     end
 
     def write( path, object )
+        object = Secrets.redact( object ) if redaction?
         directory = File.dirname( path )
         FileUtils.mkdir_p directory
         temporary = "#{path}.tmp-#{Process.pid}-#{Utilities.generate_token}"
@@ -96,7 +97,19 @@ module SafeData
         raise Error, "Could not read safe data: #{e.class}"
     end
 
+    def with_redaction
+        previous = Thread.current[:arachni_safe_data_redaction]
+        Thread.current[:arachni_safe_data_redaction] = true
+        yield
+    ensure
+        Thread.current[:arachni_safe_data_redaction] = previous
+    end
+
     private
+
+    def redaction?
+        Thread.current[:arachni_safe_data_redaction]
+    end
 
     def encode( object, depth, counter, seen )
         count! counter, depth

@@ -51,10 +51,10 @@ class <<self
     end
 
     def summary
-        {
+        Support::Secrets.redact({
             data:  Data.statistics,
             state: State.statistics
-        }
+        })
     end
 
     def dump( location )
@@ -64,8 +64,10 @@ class <<self
         Dir.mkdir source, 0700
         FileUtils.mkdir_p File.dirname( location )
 
-        Data.dump( "#{source}/data/" )
-        State.dump( "#{source}/state/" )
+        Support::SafeData.with_redaction do
+            Data.dump( "#{source}/data/" )
+            State.dump( "#{source}/state/" )
+        end
         write_archive source, temporary, prepare_metadata
 
         File.rename temporary, location
@@ -111,11 +113,11 @@ class <<self
     private
 
     def prepare_metadata
-        {
+        Support::Secrets.redact({
             timestamp: Time.now,
             version:   Arachni::VERSION,
             summary:   summary
-        }
+        })
     end
 
     def get_temporary_directory

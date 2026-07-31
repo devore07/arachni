@@ -262,6 +262,30 @@ class HTTP < Arachni::OptionGroup
         authentication_type:    'auto'
     )
 
+    %i[
+        authentication_username authentication_password
+        proxy_username proxy_password cookie_string
+        ssl_key_filepath ssl_key_password
+    ].each do |attribute|
+        define_method "#{attribute}=" do |value|
+            instance_variable_set(
+                "@#{attribute}",
+                Arachni::Support::Secrets.reference( value )
+            )
+        end
+    end
+
+    def cookies=( cookies )
+        @cookies = Arachni::Support::Secrets.protect(
+            cookies: cookies || {}
+        )[:cookies]
+    end
+
+    def request_headers=( headers )
+        @request_headers =
+            Arachni::Support::Secrets.protect_headers( headers || {} )
+    end
+
     # @param    [String]    type
     #   One of {AUTHENTICATION_TYPES}.
     #
@@ -330,7 +354,7 @@ class HTTP < Arachni::OptionGroup
     end
 
     def to_rpc_data
-        d = super
+        d = Arachni::Support::Secrets.protect super
         d.delete 'cookie_jar_filepath'
         d
     end

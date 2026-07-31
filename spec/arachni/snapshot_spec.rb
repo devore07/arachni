@@ -38,7 +38,12 @@ describe Arachni::Snapshot do
             Arachni::State.clear
             subject.load dump_archive
 
-            expect(Arachni::Data.framework.page_queue.pop).to eq(page)
+            safe_page = Arachni::Page.from_rpc_data(
+                Arachni::Support::Secrets.redact(
+                    Arachni::RPC::Serializer.rpc_data( page )
+                )
+            )
+            expect(Arachni::Data.framework.page_queue.pop).to eq(safe_page)
             expect(Arachni::Data.session.configuration).to eq(stuff: [1])
             expect(Arachni::State.http.headers['X-Stuff']).to eq('value')
 

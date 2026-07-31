@@ -137,7 +137,10 @@ class Client
             SEED_HEADER_NAME      => Arachni::Utilities.random_seed
         )
         headers['From'] = Options.authorized_by if Options.authorized_by
-        headers.merge!( Options.http.request_headers, false )
+        headers.merge!(
+            Support::Secrets.resolve_headers( Options.http.request_headers ),
+            false
+        )
     end
 
     # @return   [Arachni::HTTP]
@@ -155,14 +158,17 @@ class Client
 
         if Options.http.cookie_jar_filepath
             cookie_jar.load( Options.http.cookie_jar_filepath )
+            remember_cookie_values
         end
 
-        Options.http.cookies.each do |name, value|
+        Support::Secrets.resolve_values( Options.http.cookies ).each do |name, value|
             update_cookies( name => value )
         end
 
         if Options.http.cookie_string
-            update_cookies( Options.http.cookie_string )
+            update_cookies(
+                Support::Secrets.resolve( Options.http.cookie_string )
+            )
         end
 
         reset_burst_info
@@ -483,6 +489,7 @@ class Client
     #   Updates the cookie-jar with the passed `cookies`.
     def update_cookies( cookies )
         cookie_jar.update( cookies )
+        remember_cookie_values
         cookie_jar.cookies
     end
     alias :set_cookies :update_cookies
@@ -509,6 +516,13 @@ class Client
     end
 
     private
+
+    def remember_cookie_values
+        cookie_jar.cookies.each do |cookie|
+            Support::Secrets.remember cookie.value.to_s
+            Support::Secrets.remember cookie.raw_value.to_s
+        end
+    end
 
     def run_and_update_statistics
         @running = true

@@ -336,7 +336,7 @@ class Issue
         h[:response] = response.to_h if response
         h[:request]  = request.to_h  if request
 
-        h
+        Support::Secrets.redact h
     end
     alias :to_hash :to_h
 
@@ -410,7 +410,7 @@ class Issue
         data['digest']    = digest
         data['severity']  = data['severity'].to_s
 
-        data
+        Support::Secrets.redact data
     end
 
     # @param    [Hash]  data
