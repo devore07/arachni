@@ -8,6 +8,8 @@
 
 module Arachni
 
+require_relative 'policy'
+
 # Owns the mutable resources for one scan.
 class Runtime
     include Utilities
@@ -18,6 +20,7 @@ class Runtime
     attr_reader :data
     attr_reader :state
     attr_reader :http
+    attr_reader :policy
     attr_reader :owned_paths
     attr_reader :signature_cache
     attr_reader :browser_asset_domains
@@ -39,6 +42,7 @@ class Runtime
         @signature_cache = {
             match: Support::Cache::LeastRecentlyPushed.new( 10_000 )
         }
+        @policy = Policy.new options
 
         activate do
             @data  = Data::Store.new

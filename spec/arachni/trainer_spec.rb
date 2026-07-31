@@ -66,7 +66,7 @@ describe Arachni::Trainer do
 
     before( :each ) do
         Arachni::State.element_filter.clear
-        Arachni::Options.reset
+        allow_test_server_targets Arachni::Options.reset
 
         @page = Arachni::Page.from_url( @url )
 

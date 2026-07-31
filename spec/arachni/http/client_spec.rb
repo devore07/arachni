@@ -8,7 +8,7 @@ describe Arachni::HTTP::Client do
         @url  = web_server_url_for( :client )
     end
     before( :each ) do
-        @opts = Arachni::Options.instance.reset
+        @opts = allow_test_server_targets Arachni::Options.instance.reset
         @opts.audit.links = true
         @opts.url = @url
         subject.reset

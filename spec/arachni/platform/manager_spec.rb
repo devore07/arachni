@@ -2,7 +2,10 @@ require 'spec_helper'
 
 describe Arachni::Platform::Manager do
 
-    before(:each) { Arachni::Options.reset }
+    before(:each) do
+        Arachni::Options.reset
+        allow_test_server_targets Arachni::Options.instance
+    end
     after(:each) { described_class.clear }
 
     let(:platforms) { described_class.new }

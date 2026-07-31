@@ -12,7 +12,7 @@ describe Arachni::Browser::Javascript do
     end
 
     after( :each ) do
-        Arachni::Options.reset
+        allow_test_server_targets Arachni::Options.reset
         @browser.shutdown
         Arachni::Browser.asset_domains.clear
     end

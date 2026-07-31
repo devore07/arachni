@@ -12,7 +12,7 @@ describe Arachni::Check::Base do
 
     after( :each ) do
         @framework.clean_up
-        Arachni::Options.reset
+        allow_test_server_targets Arachni::Options.reset
         described_class.clear_info_cache
     end
 

@@ -191,6 +191,7 @@ fixture_scan() {
         --audit-links \
         --checks interesting_responses \
         --platforms-no-fingerprinting \
+        --policy-allow-private-range 0.0.0.0/32 \
         --timeout 00:00:30 \
         --report-save-path "$scan_dir/fixture.afr" \
         http://0.0.0.0:4567/placeholder
@@ -335,6 +336,15 @@ action_main() {
                 spec/arachni/reporter/manager_spec.rb \
                 spec/arachni/platform/manager_spec.rb \
                 spec/arachni/snapshot_spec.rb \
+                --fail-fast
+            ;;
+        a6-check)
+            bundle exec rspec \
+                spec/arachni/policy_spec.rb \
+                spec/arachni/option_groups/policy_spec.rb \
+                --fail-fast
+            bundle exec rspec \
+                spec/arachni/http/client_spec.rb:194:240:1294 \
                 --fail-fast
             ;;
         secrets-check)
@@ -486,6 +496,8 @@ Commands:
            Verify process, persistence, configuration, and secret safety.
   a5-check
            Verify per-scan runtime, framework, HTTP, and session isolation.
+  a6-check
+           Verify unified policy, findings, reporters, and control planes.
   secrets-check
            Verify secret references and redaction adapters.
   legacy-converter-check
@@ -520,7 +532,7 @@ case "${1:-}" in
     audit|sbom)
         run_worker "$1" "$RUNTIME_SECONDS" 0
         ;;
-    help|version|fixture|check|dependencies|unsafe-check|a4-check|a5-check|secrets-check|legacy-converter-check|evidence-check|characterize|characterization-mutations)
+    help|version|fixture|check|dependencies|unsafe-check|a4-check|a5-check|a6-check|secrets-check|legacy-converter-check|evidence-check|characterize|characterization-mutations)
         run_worker "$1"
         ;;
     smoke)
