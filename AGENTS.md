@@ -14,6 +14,11 @@ Use the pinned disposable worker:
 ./script/worker check
 ./script/worker dependencies
 ./script/worker unsafe-check
+./script/worker audit
+./script/worker sbom
+./script/worker evidence-check
+./script/worker characterize
+./script/worker characterization-mutations
 ./script/worker smoke
 ```
 

@@ -27,16 +27,32 @@ fingerprints must match. The command also runs `bundle check` inside the
 worker, so package verification does not depend on host Ruby.
 
 The legacy runtime and base remain the named compatibility and support
-blockers. A read-only GitHub Advisory Database sweep on
-`2026-07-31T01:53:27-0500` matched 73 published advisories against installed
-versions: 1 critical, 30 high, 20 medium, and 22 low. The critical match is
+blockers. A read-only GitHub Advisory Database sweep refreshed at
+`2026-07-31T07:14:05Z` matched 73 records against installed versions: 71 are
+active and 2 are withdrawn. Active matches comprise 1 critical, 30 high, 20
+medium, and 20 low advisories. The critical match is
 `GHSA-353f-x4gh-cqq8` for Nokogiri `1.15.7`; Bundler, concurrent-ruby, msgpack,
-net-imap, Nokogiri, Oj, Puma, Rack, and Sinatra also matched advisories.
+net-imap, Nokogiri, Oj, Puma, Rack, and Sinatra also match active advisories.
 
 This is containment evidence, not risk acceptance or a clean audit. A2 adds no
 audit or license-inventory dependency; A3 owns the repeatable audit/SBOM gate,
 and A7 must resolve or explicitly accept remaining findings before the legacy
 runtime can leave characterization-only use.
+
+`./script/worker audit` and `./script/worker sbom` emit deterministic JSON.
+`./script/worker evidence-check` verifies those outputs against the retained
+files under `evidence/`. The advisory snapshot is intentionally keyed to the
+exact frozen graph and must be refreshed when that graph or the source database
+changes, and the gate rejects snapshots older than seven days. An affected
+audit is evidence, not approval to ship the runtime.
+
+`./script/worker characterize` runs ten fixed-seed, fixture-only or model-level
+oracles for crawling, browser-discovery state, element mutation,
+signature/differential/timing detection, scope filtering, session recovery,
+finding deduplication, and JSON report output. Only RSpec timing/load metadata is
+omitted from the reviewed golden record. Run it twice and then run
+`./script/worker characterization-mutations` to prove each behavior is
+sensitivity-checked.
 
 ## Trusted-local legacy escape hatch
 

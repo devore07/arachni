@@ -42,6 +42,7 @@ docker_args() {
 run_worker() {
     local action="$1"
     local runtime="${2:-$RUNTIME_SECONDS}"
+    local cleanup_evidence="${3:-1}"
     local name="arachni-a1-${action//[^a-zA-Z0-9_.-]/-}-$$"
     local -a args=()
 
@@ -50,7 +51,7 @@ run_worker() {
     done < <(docker_args "$runtime")
 
     docker run --rm --name "$name" "${args[@]}" \
-        --env ARACHNI_CLEANUP_EVIDENCE=1 "$IMAGE" "$action"
+        --env "ARACHNI_CLEANUP_EVIDENCE=$cleanup_evidence" "$IMAGE" "$action"
 }
 
 wait_until_running() {
@@ -245,9 +246,16 @@ action_main() {
         check)
             bundle exec ruby -e '
                 files = Dir["{lib,components,ui,spec}/**/*.rb"] +
-                    Dir["bin/*"] + %w[Rakefile arachni.gemspec]
+                    Dir["bin/*"] + %w[Rakefile arachni.gemspec script/ci-evidence]
                 files.each { |file| RubyVM::InstructionSequence.compile_file(file) }
                 puts "ruby-syntax:ok files=#{files.size}"
+            '
+            bundle exec ruby -rjson -ryaml -e '
+                Dir[".github/workflows/*.{yml,yaml}"].each { |file| YAML.parse_file(file) }
+                Dir["{evidence,security,spec/characterization}/**/*.json"].each {
+                    |file| JSON.parse(File.read(file))
+                }
+                puts "ci-manifest-syntax:ok"
             '
             bundle exec rspec spec/arachni/option_groups/scope_spec.rb
             ;;
@@ -279,6 +287,9 @@ action_main() {
                 spec/arachni/snapshot_spec.rb \
                 spec/arachni/options_spec.rb \
                 spec/arachni/plugin/manager_spec.rb
+            ;;
+        audit|sbom|evidence-check|characterize|characterization-mutations)
+            bundle exec ruby script/ci-evidence "$action"
             ;;
         failure-probe)
             return 23
@@ -363,6 +374,14 @@ Commands:
            Verify and fingerprint the locked dependency and native baseline.
   unsafe-check
            Verify default denial and trusted-local opt-in for legacy paths.
+  audit    Emit the locked-graph dependency audit as JSON.
+  sbom     Emit the CycloneDX 1.5 software bill of materials as JSON.
+  evidence-check
+           Verify retained audit and SBOM evidence matches this build.
+  characterize
+           Verify fixed-seed scanner behavior against reviewed golden output.
+  characterization-mutations
+           Prove every protected behavior has a failing oracle.
   smoke    Verify the boundary, lifecycle cleanup, help, version, and fixture scan.
 USAGE
 }
@@ -382,7 +401,10 @@ case "${1:-}" in
     clean-build)
         docker build --pull --no-cache --tag "$IMAGE" .
         ;;
-    help|version|fixture|check|dependencies|unsafe-check)
+    audit|sbom)
+        run_worker "$1" "$RUNTIME_SECONDS" 0
+        ;;
+    help|version|fixture|check|dependencies|unsafe-check|evidence-check|characterize|characterization-mutations)
         run_worker "$1"
         ;;
     smoke)

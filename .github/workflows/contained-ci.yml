@@ -1,0 +1,60 @@
+name: Contained CI
+
+on:
+  pull_request:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Container build and verification
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out the exact candidate
+        env:
+          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
+          REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}.git
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "$REPOSITORY_URL"
+          git fetch --depth 1 origin "$CANDIDATE_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+
+      - name: Build pinned worker
+        run: ./script/worker build
+
+      - name: Verify locked dependencies
+        run: ./script/worker dependencies
+
+      - name: Run Ruby syntax and fast specs
+        run: ./script/worker check
+
+      - name: Verify unsafe paths fail closed
+        run: ./script/worker unsafe-check
+
+      - name: Produce dependency audit and SBOM
+        run: |
+          set -euo pipefail
+          ./script/worker audit | tee "$RUNNER_TEMP/dependency-audit.json"
+          ./script/worker sbom | tee "$RUNNER_TEMP/sbom.cdx.json"
+          ./script/worker evidence-check
+
+      - name: Run fixed-seed characterization first pass
+        run: ./script/worker characterize
+
+      - name: Run fixed-seed characterization second pass
+        run: ./script/worker characterize
+
+      - name: Prove every characterization oracle detects mutation
+        run: ./script/worker characterization-mutations
+
+      - name: Verify worker boundary and fixture smoke
+        run: ./script/worker smoke
