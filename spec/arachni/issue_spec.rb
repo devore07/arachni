@@ -427,6 +427,62 @@ describe Arachni::Issue do
         end
     end
 
+    describe '#finding' do
+        it 'returns immutable versioned evidence and safe replay material' do
+            secret = 'Finding-Sentinel-Credential-9f40d8e2'
+            issue.request.headers['Authorization'] = "Bearer #{secret}"
+
+            finding = issue.finding
+            data    = finding.to_h
+
+            expect(data['schema_version']).to eq(Arachni::Finding::SCHEMA_VERSION)
+            expect(data['rule']['id']).to eq(issue.check[:shortname])
+            expect(data['severity']).to eq('high')
+            expect(data['confidence']).to eq('high')
+            expect(data['mappings']).to include(
+                'cwe' => [1], 'owasp' => [], 'wstg' => [], 'asvs' => []
+            )
+            expect(data['affected']['operation']).to include(
+                'kind' => 'passive', 'url' => issue.vector.action
+            )
+            expect(data['affected']['input']['name']).to eq('stuff')
+            expect(data['redaction']).to eq('status' => 'applied')
+            expect(data.inspect).not_to include(secret)
+            expect(finding.replay_request['headers']['Authorization']).
+                to eq(Arachni::Support::Secrets::REDACTED)
+
+            expect(finding).to be_frozen
+            expect(data).to be_frozen
+            expect(data['evidence']).to be_frozen
+            expect(data['evidence']['request']).to be_frozen
+            expect {
+                data['rule']['name'].replace 'changed'
+            }.to raise_error(FrozenError)
+
+            issue.name = 'changed after snapshot'
+            expect(finding.to_h['rule']['name']).to eq("Check name \u2713")
+        end
+
+        it 'uses deterministic evidence identity across serialization' do
+            original = issue.finding
+            restored = described_class.from_rpc_data(
+                Arachni::RPC::Serializer.rpc_data( issue )
+            ).finding
+
+            expect(original.deduplication_key).
+                to eq(restored.deduplication_key)
+            expect(original.to_h).to eq(restored.to_h)
+            expect(Arachni::RPC::Serializer.deep_clone( original )).
+                to eq(original)
+            expect(original.deduplication_key).
+                to match(/\A[0-9a-f]{64}\z/)
+
+            issue.page.response.time = 99
+            expect(issue.finding.deduplication_key).
+                to eq(original.deduplication_key)
+        end
+    end
+
     describe '#unique_id' do
         it 'returns a string uniquely identifying the issue' do
             i = active_issue

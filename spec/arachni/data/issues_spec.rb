@@ -97,6 +97,18 @@ describe Arachni::Data::Issues do
 
             expect(subject.size).to eq(1)
         end
+
+        it 'deduplicates identical evidence with different legacy digests' do
+            renamed = issue.deep_clone
+            renamed.name = 'Renamed presentation'
+            expect(renamed.digest).not_to eq(issue.digest)
+
+            subject << issue
+            subject << renamed
+
+            expect(subject.size).to eq(1)
+            expect(renamed.deduplication_key).to eq(issue.deduplication_key)
+        end
     end
 
     describe '#on_new' do
@@ -267,6 +279,17 @@ describe Arachni::Data::Issues do
                 Arachni::Support::SafeData.read( "#{dump_directory}/digests" )
             )
         end
+
+        it 'stores the evidence deduplication keys to disk' do
+            unsorted_issues.each { |i| subject << i }
+            subject.dump( dump_directory )
+
+            expect(subject.deduplication_keys).to eq(
+                Arachni::Support::SafeData.read(
+                    "#{dump_directory}/deduplication_keys"
+                )
+            )
+        end
     end
 
     describe '.load' do
@@ -282,6 +305,15 @@ describe Arachni::Data::Issues do
             subject.dump( dump_directory )
 
             expect(subject.digests).to eq(described_class.load( dump_directory ).digests)
+        end
+
+        it 'restores evidence deduplication keys from disk' do
+            unsorted_issues.each { |i| subject << i }
+            subject.dump( dump_directory )
+
+            expect(subject.deduplication_keys).to eq(
+                described_class.load( dump_directory ).deduplication_keys
+            )
         end
     end
 

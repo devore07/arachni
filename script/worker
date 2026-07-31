@@ -342,6 +342,8 @@ action_main() {
             bundle exec rspec \
                 spec/arachni/policy_spec.rb \
                 spec/arachni/options_spec.rb \
+                spec/arachni/issue_spec.rb \
+                spec/arachni/data/issues_spec.rb \
                 spec/arachni/option_groups/policy_spec.rb \
                 spec/arachni/option_groups/browser_cluster_spec.rb \
                 spec/arachni/browser/observation_spec.rb \
