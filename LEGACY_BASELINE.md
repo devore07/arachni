@@ -37,3 +37,17 @@ This is containment evidence, not risk acceptance or a clean audit. A2 adds no
 audit or license-inventory dependency; A3 owns the repeatable audit/SBOM gate,
 and A7 must resolve or explicitly accept remaining findings before the legacy
 runtime can leave characterization-only use.
+
+## Trusted-local legacy escape hatch
+
+Legacy snapshot/profile import and the `exec`, `script`, and `login_script`
+plug-ins are denied by default because they deserialize Ruby objects or execute
+local code. For reviewed local input only, opt in inside the contained worker:
+
+```sh
+ARACHNI_TRUSTED_LOCAL_UNSAFE=1
+```
+
+The flag must equal `1`. It does not make the input safe; it temporarily
+acknowledges the legacy risk until the replacement formats and execution
+boundaries land.

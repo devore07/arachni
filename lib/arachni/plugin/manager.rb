@@ -6,6 +6,8 @@
     web site for more information on licensing and terms of use.
 =end
 
+require_relative '../trusted_local'
+
 module Arachni
 
 # The namespace under which all plugins exist.
@@ -25,6 +27,8 @@ end
 class Manager < Arachni::Component::Manager
     include MonitorMixin
 
+    UNSAFE = %w(exec script login_script).freeze
+
     # Namespace under which all plugins reside.
     NAMESPACE = Arachni::Plugins
 
@@ -38,6 +42,19 @@ class Manager < Arachni::Component::Manager
         @framework = framework
 
         @jobs = {}
+    end
+
+    def load( *plugins )
+        selected = parse( [plugins].flatten )
+        unsafe   = selected & UNSAFE
+
+        if unsafe.any?
+            TrustedLocal.require!(
+                "Legacy code-execution plug-in(s): #{unsafe.join( ', ' )}"
+            )
+        end
+
+        selected.each { |plugin| self[plugin] }
     end
 
     # Loads the default plugins.

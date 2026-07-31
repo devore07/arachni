@@ -13,6 +13,7 @@ Use the pinned disposable worker:
 ./script/worker fixture
 ./script/worker check
 ./script/worker dependencies
+./script/worker unsafe-check
 ./script/worker smoke
 ```
 

@@ -11,6 +11,7 @@ require 'fileutils'
 
 require_relative 'data'
 require_relative 'state'
+require_relative 'trusted_local'
 
 module Arachni
 
@@ -125,6 +126,8 @@ class <<self
     # @raise    [Error::InvalidFile]
     #   When trying to read an invalid file.
     def read_metadata( snapshot )
+        TrustedLocal.require!( 'Legacy snapshot import' )
+
         File.open( snapshot, 'rb' ) do |f|
             f.seek -4, IO::SEEK_END
             metadata_size = f.read( 4 ).unpack( 'N' ).first
@@ -132,6 +135,8 @@ class <<self
             f.seek -metadata_size-4, IO::SEEK_END
             Marshal.load( f.read( metadata_size ) )
         end
+    rescue TrustedLocal::Error
+        raise
     rescue => e
         ne = Error::InvalidFile.new( "Invalid snapshot: #{snapshot} (#{e})" )
         ne.set_backtrace e.backtrace

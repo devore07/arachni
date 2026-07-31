@@ -273,6 +273,13 @@ action_main() {
                 puts "libxslt=#{Nokogiri::VERSION_INFO["libxslt"]["loaded"]}"
             '
             ;;
+        unsafe-check)
+            bundle exec rspec \
+                spec/arachni/trusted_local_spec.rb \
+                spec/arachni/snapshot_spec.rb \
+                spec/arachni/options_spec.rb \
+                spec/arachni/plugin/manager_spec.rb
+            ;;
         failure-probe)
             return 23
             ;;
@@ -354,6 +361,8 @@ Commands:
   check    Run Ruby syntax and the focused options spec inside the worker.
   dependencies
            Verify and fingerprint the locked dependency and native baseline.
+  unsafe-check
+           Verify default denial and trusted-local opt-in for legacy paths.
   smoke    Verify the boundary, lifecycle cleanup, help, version, and fixture scan.
 USAGE
 }
@@ -373,7 +382,7 @@ case "${1:-}" in
     clean-build)
         docker build --pull --no-cache --tag "$IMAGE" .
         ;;
-    help|version|fixture|check|dependencies)
+    help|version|fixture|check|dependencies|unsafe-check)
         run_worker "$1"
         ;;
     smoke)
