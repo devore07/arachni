@@ -251,6 +251,35 @@ action_main() {
             '
             bundle exec rspec spec/arachni/option_groups/scope_spec.rb
             ;;
+        dependencies)
+            bundle check
+            ruby --version
+            bundle --version
+            sha256sum Gemfile.lock
+            bundle exec ruby -rbundler -rdigest -e '
+                specs = Bundler.load.specs.map {
+                    |spec| "#{spec.name}=#{spec.version}=#{spec.platform}"
+                }.sort
+                puts specs
+                puts "dependency-graph-sha256=#{Digest::SHA256.hexdigest(specs.join("\n"))}"
+            '
+            ldd --version 2>&1 | sed -n '1p'
+            dpkg-query -W libc6 libcurl4 libssl1.1 zlib1g
+            bundle exec ruby -ropenssl -rnokogiri -e '
+                puts "openssl-ruby=#{OpenSSL::VERSION}"
+                puts "openssl-library=#{OpenSSL::OPENSSL_VERSION}"
+                puts "nokogiri=#{Nokogiri::VERSION}"
+                puts "libxml2=#{Nokogiri::VERSION_INFO["libxml"]["loaded"]}"
+                puts "libxslt=#{Nokogiri::VERSION_INFO["libxslt"]["loaded"]}"
+            '
+            ;;
+        unsafe-check)
+            bundle exec rspec \
+                spec/arachni/trusted_local_spec.rb \
+                spec/arachni/snapshot_spec.rb \
+                spec/arachni/options_spec.rb \
+                spec/arachni/plugin/manager_spec.rb
+            ;;
         failure-probe)
             return 23
             ;;
@@ -324,10 +353,16 @@ Usage: ./script/worker COMMAND
 
 Commands:
   build    Build the pinned worker image.
+  clean-build
+           Build the pinned worker image without cached dependency steps.
   help     Run scanner help inside the contained worker.
   version  Run scanner version inside the contained worker.
   fixture  Scan only the bundled local fixture.
   check    Run Ruby syntax and the focused options spec inside the worker.
+  dependencies
+           Verify and fingerprint the locked dependency and native baseline.
+  unsafe-check
+           Verify default denial and trusted-local opt-in for legacy paths.
   smoke    Verify the boundary, lifecycle cleanup, help, version, and fixture scan.
 USAGE
 }
@@ -344,7 +379,10 @@ case "${1:-}" in
     build)
         docker build --pull --tag "$IMAGE" .
         ;;
-    help|version|fixture|check)
+    clean-build)
+        docker build --pull --no-cache --tag "$IMAGE" .
+        ;;
+    help|version|fixture|check|dependencies|unsafe-check)
         run_worker "$1"
         ;;
     smoke)

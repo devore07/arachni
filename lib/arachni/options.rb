@@ -10,6 +10,7 @@ require 'yaml'
 require 'singleton'
 
 require_relative 'error'
+require_relative 'trusted_local'
 require_relative 'utilities'
 
 module Arachni
@@ -329,6 +330,7 @@ class Options
     #
     # @return   [Arachni::Options]
     def load( filepath )
+        TrustedLocal.require!( 'Legacy profile import' )
         update( YAML.load_file( filepath ) )
     end
 

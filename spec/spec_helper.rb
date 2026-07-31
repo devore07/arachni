@@ -6,6 +6,10 @@
     web site for more information on licensing and terms of use.
 =end
 
+# Specs use only bundled local fixtures. Default-denial coverage explicitly
+# removes this opt-in before exercising each unsafe boundary.
+ENV['ARACHNI_TRUSTED_LOCAL_UNSAFE'] = '1'
+
 require 'rack/test'
 # require 'simplecov'
 require 'faker'

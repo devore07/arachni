@@ -213,7 +213,7 @@ describe Arachni::Options do
 
     describe '#save' do
         it 'dumps #to_h to a file' do
-            f = 'options'
+            f = "#{Dir.tmpdir}/options"
 
             subject.save( f )
 
@@ -227,7 +227,7 @@ describe Arachni::Options do
         end
 
         it 'returns the file location'do
-            f = 'options'
+            f = "#{Dir.tmpdir}/options"
 
             f = subject.save( f )
 

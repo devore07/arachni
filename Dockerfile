@@ -5,9 +5,10 @@ FROM ruby:2.7.5-bullseye@sha256:365df8a52b0cb34939e59c69136f7488aa8d7a8f4c2711af
 WORKDIR /opt/arachni
 
 ENV BUNDLE_FORCE_RUBY_PLATFORM=true \
+    BUNDLE_FROZEN=true \
     BUNDLE_WITHOUT=docs:prof
 
-COPY Gemfile arachni.gemspec ./
+COPY Gemfile Gemfile.lock arachni.gemspec ./
 COPY lib/version lib/version
 COPY lib/arachni/version.rb lib/arachni/version.rb
 RUN bundle install --jobs 4 --retry 3
