@@ -158,14 +158,14 @@ describe Arachni::Element::Capabilities::Analyzable::Timeout do
     describe '#has_candidates?' do
         context 'when there are candidates' do
             it 'returns true' do
-                described_class.add_phase_2_candidate subject
-                expect(described_class.has_candidates?).to be_truthy
+                @framework.runtime.activate { described_class.add_phase_2_candidate subject }
+                expect(@framework.runtime.activate { described_class.has_candidates? }).to be_truthy
             end
         end
 
         context 'when there are no candidates' do
             it 'returns false' do
-                expect(described_class.has_candidates?).to be_falsey
+                expect(@framework.runtime.activate { described_class.has_candidates? }).to be_falsey
             end
         end
     end

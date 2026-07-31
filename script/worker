@@ -323,6 +323,11 @@ action_main() {
                 spec/arachni/http/request_spec.rb:946:951:959:995:999 \
                 spec/arachni/session_spec.rb:41:46:58:65:73:90:141:163:271:279:338:344:351:390:398:404:410:421:426:438:447:455:466:472:537 \
                 --fail-fast
+            bundle exec rspec \
+                spec/arachni/processes/manager_spec.rb \
+                spec/arachni/check/auditor_spec.rb:115:123 \
+                spec/arachni/element/capabilities/analyzable/timeout_spec.rb:158 \
+                --fail-fast
             ;;
         secrets-check)
             bundle exec rspec \

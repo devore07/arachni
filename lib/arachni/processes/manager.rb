@@ -18,6 +18,18 @@ module Processes
 class Manager
     include Singleton
 
+    class << self
+        alias :global_instance :instance
+
+        def instance
+            if defined?( Arachni::Runtime ) && Arachni::Runtime.current
+                return Arachni::Runtime.current.processes
+            end
+
+            global_instance
+        end
+    end
+
     RUNNER = "#{File.dirname( __FILE__ )}/executables/base.rb"
     TERM_TIMEOUT = 2
     KILL_TIMEOUT = 2

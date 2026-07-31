@@ -45,7 +45,6 @@ module Auditable
     # calling audit methods to bypass it.
     def Auditable.reset
         State.audit.clear
-        @@skip_like_blocks = []
     end
     reset
 
@@ -398,7 +397,7 @@ module Auditable
     end
 
     def self.skip_like_blocks
-        @@skip_like_blocks
+        State.audit.metadata[:skip_like_blocks] ||= []
     end
 
     def self.matches_skip_like_blocks?( element )

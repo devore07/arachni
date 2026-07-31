@@ -137,6 +137,7 @@ module State
         @session.clean_up
         @session = nil
 
+        runtime.clean_up
         true
     end
 

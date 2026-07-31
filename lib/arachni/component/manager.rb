@@ -398,6 +398,14 @@ class Manager < Hash
     end
 
     def load_from_path( path )
+        classes.each do |constant|
+            component = get_obj constant
+            if component.respond_to?( :shortname ) &&
+                component.shortname.to_s == path_to_name( path )
+                return component
+            end
+        end
+
         pre = classes
         ::Kernel::load( path )
         post = classes

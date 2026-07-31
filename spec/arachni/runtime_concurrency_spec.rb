@@ -2,7 +2,8 @@ require 'spec_helper'
 
 describe 'Concurrent scan runtimes' do
     before( :all ) do
-        @url = web_server_url_for :client
+        @url       = web_server_url_for :client
+        @audit_url = web_server_url_for :auditor
     end
 
     def scan_options( label, username, password )
@@ -16,6 +17,41 @@ describe 'Concurrent scan runtimes' do
             options.http.authentication_password = password
             options.http.cookies = { 'runtime' => label }
         end
+    end
+
+    def finding_options( elements )
+        scan_options( 'findings', nil, nil ).tap do |options|
+            options.url = "#{@audit_url}/elem_combo"
+            options.paths.checks = fixtures_path + '/signature_check/'
+            options.audit.elements *elements
+        end
+    end
+
+    def finding_scan( elements )
+        Arachni::Framework.new(finding_options( elements )).tap do |framework|
+            framework.checks.load :signature
+        end
+    end
+
+    def spawn_ready_child
+        reader, writer = IO.pipe
+        pid = Process.spawn(
+            RbConfig.ruby,
+            '-e',
+            "STDOUT.sync=true; trap('TERM'){ exit }; puts 'ready'; sleep",
+            out: writer
+        )
+        writer.close
+        raise 'Child did not start.' if reader.gets != "ready\n"
+        reader.close
+        pid
+    end
+
+    def process_alive?( pid )
+        Process.kill 0, pid
+        true
+    rescue Errno::ESRCH
+        false
     end
 
     it 'isolates concurrent HTTP scans, sessions and cleanup' do
@@ -82,5 +118,156 @@ describe 'Concurrent scan runtimes' do
             to eq(['proxy-0.example:8000', 'proxy-1.example:8001'])
         expect(requests.map { |request| request[:userpwd] }).
             to eq(['one:one', 'two:two'])
+    end
+
+    it 'isolates concurrent queues, findings, metrics and status' do
+        first  = finding_scan([:links, :forms, :cookies])
+        second = finding_scan([:links])
+
+        pause_id = first.pause false
+        expect(first.status).to eq(:paused)
+        expect(second.status).to eq(:ready)
+        first.resume pause_id
+
+        Timeout.timeout( 20 ) do
+            [
+                Thread.new { first.run },
+                Thread.new { second.run }
+            ].each(&:join)
+        end
+
+        expect(first.status).to eq(:done)
+        expect(second.status).to eq(:done)
+        expect(first.runtime.data.framework.page_queue).
+            not_to equal(second.runtime.data.framework.page_queue)
+        expect(first.runtime.data.issues.size).to eq(3)
+        expect(second.runtime.data.issues.size).to eq(1)
+        expect(first.statistics[:http][:request_count]).
+            to be > second.statistics[:http][:request_count]
+
+        first.runtime.data.issues.clear
+        expect(second.runtime.data.issues.size).to eq(1)
+    ensure
+        [first, second].compact.each do |framework|
+            framework.clean_up
+            framework.reset
+        end
+    end
+
+    it 'isolates audit limits, skip callbacks and timeout candidates' do
+        runtimes = [
+            Arachni::Runtime.new(scan_options( 'first', nil, nil )),
+            Arachni::Runtime.new(scan_options( 'second', nil, nil ))
+        ]
+        check = Class.new do
+            include Arachni::Check::Auditor
+            def self.info
+                { max_issues: 1 }
+            end
+        end
+        candidate = Struct.new(:timeout_id).new( 'first' )
+
+        runtimes.first.activate do
+            check.issue_counter = 1
+            Arachni::Element::Capabilities::Auditable.skip_like { true }
+            Arachni::Element::Capabilities::Analyzable::Timeout.
+                add_phase_2_candidate candidate
+        end
+
+        runtimes.last.activate do
+            expect(check.issue_counter).to eq(0)
+            expect(Arachni::Element::Capabilities::Auditable.skip_like_blocks).
+                to be_empty
+            expect(Arachni::Element::Capabilities::Analyzable::Timeout).
+                not_to have_candidates
+        end
+    end
+
+    it 'isolates browser metrics' do
+        runtimes = [
+            Arachni::Runtime.new(scan_options( 'first', nil, nil )),
+            Arachni::Runtime.new(scan_options( 'second', nil, nil ))
+        ]
+        clusters = runtimes.map do |runtime|
+            Arachni::BrowserCluster.new pool_size: 0, runtime: runtime
+        end
+        runtimes.each_with_index do |runtime, index|
+            runtime.browser_cluster = clusters[index]
+        end
+
+        clusters.first.increment_queued_job_count
+        clusters.first.increment_time_out_count
+
+        expect(clusters.first.statistics[:queued_job_count]).to eq(1)
+        expect(clusters.first.statistics[:time_out_count]).to eq(1)
+        expect(clusters.last.statistics).
+            to eq(Arachni::BrowserCluster.empty_statistics)
+    ensure
+        clusters.to_a.each(&:shutdown)
+    end
+
+    it 'releases runtime resources when preparation fails' do
+        framework = Arachni::Framework.new(scan_options( 'failure', nil, nil ))
+        path = framework.runtime.own_path(
+            "#{framework.options.paths.tmpdir}/failure-#{framework.object_id}"
+        )
+        FileUtils.mkdir_p path
+
+        queue_path = framework.runtime.activate do
+            queue = framework.runtime.data.framework.page_queue
+            queue.max_buffer_size = 0
+            queue << 'owned'
+            queue.disk.first
+        end
+
+        cluster = double 'runtime browser cluster'
+        expect(cluster).to receive(:shutdown)
+        framework.runtime.browser_cluster = cluster
+
+        framework.runtime.activate do
+            expect(Arachni::Processes::Manager.instance).
+                to equal(framework.runtime.processes)
+        end
+        pid = framework.runtime.processes << spawn_ready_child
+        expect(framework.http).to receive(:abort).and_call_original
+        allow(framework).to receive(:prepare) do
+            framework.state.running = true
+            raise 'fixture failure'
+        end
+
+        expect { framework.run }.to raise_error 'fixture failure'
+        expect(File.exist?( path )).to be false
+        expect(File.exist?( queue_path )).to be false
+        expect(process_alive?( pid )).to be false
+        expect(framework.runtime.browser_cluster).to be_nil
+    ensure
+        framework.clean_up if framework
+        Process.kill( 'KILL', pid ) if pid && process_alive?( pid )
+    end
+
+    it 'releases owned files and processes when canceled' do
+        options = scan_options( 'cancel', nil, nil )
+        options.url = "#{@url}/sleep"
+        options.http.request_timeout = 10_000
+        framework = Arachni::Framework.new options
+
+        path = framework.runtime.own_path(
+            "#{framework.options.paths.tmpdir}/cancel-#{framework.object_id}"
+        )
+        FileUtils.mkdir_p path
+        pid = framework.runtime.processes << spawn_ready_child
+        expect(framework.http).to receive(:abort).and_call_original
+
+        scan = Thread.new { framework.run }
+        Timeout.timeout( 5 ) { sleep 0.01 until framework.scanning? }
+        framework.abort false
+        Timeout.timeout( 15 ) { scan.join }
+
+        expect(framework).to be_aborted
+        expect(File.exist?( path )).to be false
+        expect(process_alive?( pid )).to be false
+    ensure
+        framework.clean_up if framework
+        Process.kill( 'KILL', pid ) if pid && process_alive?( pid )
     end
 end

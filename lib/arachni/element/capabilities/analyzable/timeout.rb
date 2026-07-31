@@ -71,68 +71,49 @@ module Timeout
 
     class <<self
         def reset
-
-            # We can track out own candidate state here, without registering it
-            # with the global system State, because everything that happens
-            # here is green-lit by #timing_attack_probe, which does register
-            # its state as it uses #audit.
-            #
-            # Also, candidates will be consumed prior to a suspension, so when
-            # we suspend and restore scans there will be no issue.
-
-            @candidates_phase_2    = []
-            @phase_2_candidate_ids = Support::LookUp::HashSet.new( hasher: :timeout_id )
-
-            @candidates_phase_3    = []
-            @phase_3_candidate_ids = Support::LookUp::HashSet.new( hasher: :timeout_id )
-
-            @candidates_phase_4    = []
-            @phase_4_candidate_ids = Support::LookUp::HashSet.new( hasher: :timeout_id )
-
-            @logged = Support::LookUp::HashSet.new( hasher: :timeout_id )
-
+            State.audit.metadata.delete :timeout
             deduplicate
         end
 
         def deduplicate?
-            @deduplicate
+            state[:deduplicate]
         end
 
         def deduplicate
-            @deduplicate = true
+            state[:deduplicate] = true
         end
 
         # Used just for specs of timing-attack checks.
         def do_not_deduplicate
-            @deduplicate = false
+            state[:deduplicate] = false
         end
 
         def has_candidates?
-            @candidates_phase_2.any?
+            state[:candidates_phase_2].any?
         end
 
         def candidates_include?( candidate )
-            @phase_2_candidate_ids.include? candidate
+            state[:phase_2_candidate_ids].include? candidate
         end
 
         def add_phase_2_candidate( elem )
-            @phase_2_candidate_ids << elem
-            @candidates_phase_2    << elem
+            state[:phase_2_candidate_ids] << elem
+            state[:candidates_phase_2]    << elem
         end
 
         # Verifies and logs candidate elements.
         def run
-            while !@candidates_phase_2.empty?
-                analysis_phase_2( @candidates_phase_2.pop )
+            while !state[:candidates_phase_2].empty?
+                analysis_phase_2( state[:candidates_phase_2].pop )
             end
 
-            while (candidate = @candidates_phase_3.pop)
+            while (candidate = state[:candidates_phase_3].pop)
                 next if Timeout.deduplicate? && logged?( candidate )
 
                 analysis_phase_3( candidate )
             end
 
-            while (candidate = @candidates_phase_4.pop)
+            while (candidate = state[:candidates_phase_4].pop)
                 next if Timeout.deduplicate? && logged?( candidate )
 
                 analysis_phase_4( candidate )
@@ -204,7 +185,7 @@ module Timeout
                     '__TIME__', payload_delay_from_options( elem.audit_options )
                 )
 
-                @logged << elem
+                state[:logged] << elem
 
                 remarks = []
 
@@ -231,13 +212,13 @@ module Timeout
         end
 
         def add_phase3_candidate( elem )
-            @phase_3_candidate_ids << elem
-            @candidates_phase_3    << elem
+            state[:phase_3_candidate_ids] << elem
+            state[:candidates_phase_3]    << elem
         end
 
         def add_phase4_candidate( elem )
-            @phase_4_candidate_ids << elem
-            @candidates_phase_4    << elem
+            state[:phase_4_candidate_ids] << elem
+            state[:candidates_phase_4]    << elem
         end
 
         # @param    [Element::Capabilities::Analyzable::Timeout]    element
@@ -245,7 +226,23 @@ module Timeout
         # @return   [Bool]
         #   `true` if the element has logged an issue, `false` otherwise.
         def logged?( element )
-            @logged.include? element
+            state[:logged].include? element
+        end
+
+        def state
+            State.audit.metadata[:timeout] ||= {
+                candidates_phase_2:    [],
+                phase_2_candidate_ids:
+                    Support::LookUp::HashSet.new( hasher: :timeout_id ),
+                candidates_phase_3:    [],
+                phase_3_candidate_ids:
+                    Support::LookUp::HashSet.new( hasher: :timeout_id ),
+                candidates_phase_4:    [],
+                phase_4_candidate_ids:
+                    Support::LookUp::HashSet.new( hasher: :timeout_id ),
+                logged: Support::LookUp::HashSet.new( hasher: :timeout_id ),
+                deduplicate: true
+            }
         end
 
     end

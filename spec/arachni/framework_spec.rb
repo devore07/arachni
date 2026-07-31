@@ -175,7 +175,8 @@ describe Arachni::Framework do
         end
 
         it 'includes browser cluster statistics' do
-            expect(statistics[:browser_cluster]).to eq(Arachni::BrowserCluster.statistics)
+            expect(statistics[:browser_cluster]).
+                to eq(Arachni::BrowserCluster.empty_statistics)
         end
 
         [:found_pages, :audited_pages, :current_page].each  do |k|

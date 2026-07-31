@@ -117,22 +117,26 @@ class Framework
     def run( &block )
         return runtime.activate { run( &block ) } if Runtime.current != runtime
 
-        prepare
-        handle_signals
-        return if aborted?
+        begin
+            prepare
+            handle_signals
+            return if aborted?
 
-        # Catch exceptions so that if something breaks down or the user opted to
-        # exit the reporters will still run with whatever results Arachni managed
-        # to gather.
-        exception_jail( false ){ audit }
+            # Catch exceptions so that if something breaks down or the user opted to
+            # exit the reporters will still run with whatever results Arachni managed
+            # to gather.
+            exception_jail( false ){ audit }
 
-        return if aborted? || suspended?
+            return if aborted? || suspended?
 
-        clean_up
-        exception_jail( false ){ block.call } if block_given?
-        state.status = :done
+            clean_up
+            exception_jail( false ){ block.call } if block_given?
+            state.status = :done
 
-        true
+            true
+        ensure
+            clean_up if running?
+        end
     end
 
     # @return   [Hash]
@@ -150,7 +154,8 @@ class Framework
     def statistics
         {
             http:            http.statistics,
-            browser_cluster: BrowserCluster.statistics,
+            browser_cluster: runtime.browser_cluster ?
+                runtime.browser_cluster.statistics : BrowserCluster.empty_statistics,
             runtime:         @start_datetime ? Time.now - @start_datetime : 0,
             found_pages:     sitemap.size,
             audited_pages:   state.audited_page_count,

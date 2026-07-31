@@ -85,12 +85,12 @@ module Report
                      "Reporter '#{name}' cannot format the audit results as a String."
             end
 
-            outfile = "#{Options.paths.tmpdir}/#{generate_token}"
+            outfile = runtime.own_path "#{options.paths.tmpdir}/#{generate_token}"
             @reporters.run( name, external_report, outfile: outfile )
 
             IO.binread( outfile )
         ensure
-            File.delete( outfile ) if outfile && File.exists?( outfile )
+            runtime.release_path outfile if outfile
             @reporters.clear
             @reporters.load loaded
         end
