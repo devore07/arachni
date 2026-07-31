@@ -26,7 +26,13 @@ module Data
     # @return   [Bool]
     #   `true` if push was successful, `false` if the `page` matched any
     #   exclusion criteria or has already been seen.
-    def push_to_page_queue( page, force = false )
+    def push_to_page_queue( page, force = false, source: :page )
+        begin
+            runtime.policy.authorize_discovery!( page.url, source: source )
+        rescue Policy::Error
+            return false
+        end
+
         return false if !force && (!accepts_more_pages? ||
             state.page_seen?( page ) || page.scope.out? ||
             page.scope.redundant?( true ))
@@ -55,10 +61,19 @@ module Data
     # @return   [Bool]
     #   `true` if push was successful, `false` if the `url` matched any
     #   exclusion criteria or has already been seen.
-    def push_to_url_queue( url, force = false )
+    def push_to_url_queue( url, force = false, source: :discovery,
+                           redirect_from: nil )
         return if !force && !accepts_more_pages?
 
         url = to_absolute( url ) || url
+        begin
+            runtime.policy.authorize_discovery!(
+                url, source: source, redirect_from: redirect_from
+            )
+        rescue Policy::Error
+            return false
+        end
+
         if state.url_seen?( url ) || skip_path?( url ) || redundant_path?( url, true )
             return false
         end
@@ -67,6 +82,11 @@ module Data
         state.url_seen url
 
         true
+    end
+
+    # Admission boundary for future import adapters.
+    def push_imported_url( url )
+        push_to_url_queue url, source: :import
     end
 
     # @return   [Integer]
@@ -131,7 +151,11 @@ module Data
             if (location = page.response.headers.location)
                 [location].flatten.each do |l|
                     print_info "Scheduled #{page.code} redirection: #{page.url} => #{l}"
-                    push_to_url_queue to_absolute( l, page.url )
+                    push_to_url_queue(
+                        to_absolute( l, page.url ),
+                        source:        :redirect,
+                        redirect_from: page.url
+                    )
                 end
             end
 
@@ -141,16 +165,26 @@ module Data
                 next
             end
 
-            if @retries[page.url.hash] >= AUDIT_PAGE_MAX_TRIES
+            retry_limit = [
+                AUDIT_PAGE_MAX_TRIES, options.policy.retry_limit
+            ].min
+            if @retries[page.url.hash] >= retry_limit
                 @failures << page.url
 
                 print_error "Giving up trying to audit: #{page.url}"
-                print_error "Couldn't get a response after #{AUDIT_PAGE_MAX_TRIES}" +
+                print_error "Couldn't get a response after #{retry_limit}" +
                                 " tries: #{page.response.return_message}."
             else
-                print_bad "Retrying for: #{page.url} [#{page.response.return_message}]"
-                @retries[page.url.hash] += 1
-                url_queue << page.url
+                begin
+                    runtime.policy.consume!(
+                        :retries, url: page.url, source: :crawler
+                    )
+                    print_bad "Retrying for: #{page.url} [#{page.response.return_message}]"
+                    @retries[page.url.hash] += 1
+                    url_queue << page.url
+                rescue Policy::BudgetExceeded
+                    @failures << page.url
+                end
             end
 
             grabbed_page = nil
@@ -204,7 +238,9 @@ module Data
     end
 
     def push_paths_from_page( page )
-        page.paths.select { |path| push_to_url_queue( path ) }
+        page.paths.select do |path|
+            push_to_url_queue path, source: :parser
+        end
     end
 
 end

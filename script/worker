@@ -350,6 +350,12 @@ action_main() {
                 spec/arachni/element/link_spec.rb \
                 --example 'marks mutated submissions' \
                 --fail-fast
+            bundle exec rspec \
+                spec/arachni/report_spec.rb:259 \
+                --fail-fast
+            bundle exec rspec \
+                spec/arachni/framework/parts/data_spec.rb \
+                --fail-fast
             ;;
         secrets-check)
             bundle exec rspec \

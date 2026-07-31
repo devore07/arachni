@@ -317,6 +317,14 @@ class Browser
     # @return   [Page::DOM::Transition]
     #   Transition used to replay the resource visit.
     def goto( url, options = {} )
+        begin
+            @runtime && @runtime.policy.authorize_discovery!(
+                url, source: :browser_navigation
+            )
+        rescue Policy::Error
+            return
+        end
+
         take_snapshot      = options.include?(:take_snapshot) ?
             options[:take_snapshot] : true
         extra_cookies      = options[:cookies] || {}
@@ -564,6 +572,12 @@ class Browser
     def fire_event( element, event, options = {} )
         event   = event.to_s.downcase.sub( /^on/, '' ).to_sym
         locator = nil
+
+        begin
+            @runtime && @runtime.policy.authorize_browser_event!( dom_url )
+        rescue Policy::Error
+            return
+        end
 
         options[:inputs] = options[:inputs].my_stringify if options[:inputs]
 

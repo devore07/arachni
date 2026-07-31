@@ -182,6 +182,80 @@ describe Arachni::Policy do
         }
     end
 
+    it 'budgets browser events and exposes categorized policy evidence' do
+        Arachni::Options.policy.mode = :invasive
+        Arachni::Options.policy.browser_event_limit = 1
+        policy = policy_for 'example.com' => ['93.184.216.34']
+
+        policy.authorize_browser_event!( Arachni::Options.url )
+        expect {
+            policy.authorize_browser_event!( Arachni::Options.url )
+        }.to raise_error(Arachni::Policy::BudgetExceeded)
+
+        expect(policy.report[:counters][:browser_events]).to eq(1)
+        expect(policy.report[:decisions].last[:status]).
+            to eq(:budget_exhausted)
+    end
+
+    it 'rejects imported surfaces before queueing and reports the decision' do
+        framework = Arachni::Framework.new
+        framework.options.url = 'http://example.com:8080/'
+
+        expect(
+            framework.push_imported_url( 'http://other.example:8080/' )
+        ).to be false
+        expect(framework.url_queue_total_size).to eq(0)
+
+        evidence = framework.report.policy[:decisions].last
+        expect(evidence[:source]).to eq('import')
+        expect(evidence[:status]).to eq(:denied)
+    ensure
+        framework.clean_up if framework
+    end
+
+    it 'rejects browser navigation before WebDriver is touched' do
+        browser = Arachni::Browser.allocate
+        browser.instance_variable_set :@runtime, Arachni::Runtime.current
+
+        expect(browser.goto( 'http://169.254.169.254/' )).to be_nil
+        decision = Arachni::Runtime.current.policy.decisions.last
+        expect(decision.source).to eq('browser_navigation')
+        expect(decision.reason).to eq(:host_out_of_scope)
+    end
+
+    it 'aborts and reports a response-byte budget before retaining the body' do
+        target = TCPServer.new '0.0.0.0', 0
+        url = "http://0.0.0.0:#{target.addr[1]}/"
+        Arachni::Options.url = url
+        Arachni::Options.policy.allowed_private_ranges = ['0.0.0.0/32']
+        Arachni::Options.policy.response_bytes_limit = 5
+
+        server = Thread.new do
+            connection = target.accept
+            while (line = connection.gets)
+                break if line == "\r\n"
+            end
+            connection.write(
+                "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n" \
+                "Connection: close\r\n\r\nA\r\n0123456789\r\n0\r\n\r\n"
+            )
+            connection.close
+        rescue Errno::EPIPE
+        end
+
+        response = Arachni::HTTP::Request.new(
+            url: url, response_max_size: -1
+        ).run
+        server.join
+
+        expect(response.body).to eq('')
+        expect(Arachni::Runtime.current.policy.decisions.last.reason).
+            to eq(:response_bytes_budget)
+    ensure
+        server.kill if server&.alive?
+        target.close if target && !target.closed?
+    end
+
     it 'aborts a redirect escape before the denied target receives a request' do
         source = TCPServer.new '0.0.0.0', 0
         denied = TCPServer.new '0.0.0.0', 0

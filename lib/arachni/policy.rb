@@ -18,6 +18,14 @@ class Policy
     MAX_DECISIONS = 10_000
     READ_METHODS = %i[get head options].freeze
     SAFE_ACTIVE_METHODS = (READ_METHODS + [:post]).freeze
+    EVENT_BUDGETS = {
+        redirects:          :redirect_limit,
+        response_bytes:     :response_bytes_limit,
+        decompressed_bytes: :decompression_bytes_limit,
+        retries:            :retry_limit,
+        browser_events:     :browser_event_limit
+    }.freeze
+    BYTE_BUDGETS = %i[response_bytes decompressed_bytes].freeze
 
     METADATA_RANGES = %w[
         100.100.100.200/32
@@ -93,7 +101,6 @@ class Policy
     class BudgetExceeded < Error
     end
 
-    attr_reader :decisions
     attr_accessor :resolver
 
     def initialize( options, resolver: nil, clock: nil )
@@ -112,14 +119,103 @@ class Policy
         enforce record( decision )
     end
 
-    def authorize_request!( url, method:, mutation: false, source: :http )
-        target = decide( url, source: source )
+    def authorize_request!( url, method:, mutation: false, source: :http,
+                            redirect_from: nil )
+        target = decide(
+            url, source: source, redirect_from: redirect_from
+        )
         return enforce record( target ) if !target.admitted?
 
         request = @mutex.synchronize do
             decide_request target, url, method, mutation
         end
         enforce record( request )
+    end
+
+    def authorize_discovery!( url, source:, redirect_from: nil )
+        target = decide(
+            url, source: source, redirect_from: redirect_from
+        )
+        if target.admitted? && @options.policy.mode == :safe_active &&
+            sensitive_path?( url )
+
+            target = copy_decision target, :skipped, :sensitive_path
+        end
+        enforce record( target )
+    end
+
+    def authorize_browser_event!( url, source: :browser_event )
+        target = decide( url, source: source )
+        return enforce record( target ) if !target.admitted?
+
+        event = @mutex.synchronize do
+            if @options.policy.mode == :passive
+                copy_decision target, :skipped, :passive_mutation
+            elsif @options.policy.mode == :safe_active && sensitive_path?( url )
+                copy_decision target, :skipped, :sensitive_path
+            elsif duration_exhausted?
+                copy_decision target, :budget_exhausted, :duration_budget
+            elsif @counters[:mutations] >= @options.policy.mutation_limit
+                copy_decision target, :budget_exhausted, :mutation_budget
+            elsif event_budget_exhausted?( :browser_events, 1 )
+                copy_decision target, :budget_exhausted, :browser_event_budget
+            else
+                @counters[:mutations] += 1
+                @counters[:browser_events] += 1
+                copy_decision target, :admitted, :browser_event_admitted
+            end
+        end
+        enforce record( event )
+    end
+
+    def consume!( budget, amount = 1, url: nil, source: :policy )
+        budget = budget.to_sym
+        fail ArgumentError, "Unknown policy budget: #{budget}" \
+            if !EVENT_BUDGETS.include?( budget )
+
+        amount = Integer amount
+        fail ArgumentError, 'Policy budget amount must be positive.' if amount <= 0
+
+        consumed = @mutex.synchronize do
+            if duration_exhausted?
+                budget_decision :budget_exhausted, :duration_budget, source, url
+            elsif event_budget_exhausted?( budget, amount )
+                budget_decision(
+                    :budget_exhausted, "#{budget}_budget".to_sym, source, url
+                )
+            else
+                @counters[budget] += amount
+                budget_decision(
+                    :admitted, "#{budget}_admitted".to_sym, source, url
+                )
+            end
+        end
+
+        record consumed if !consumed.admitted? || !BYTE_BUDGETS.include?( budget )
+        enforce consumed
+    end
+
+    def exhaust!( budget, url: nil, source: :policy )
+        budget = budget.to_sym
+        fail ArgumentError, "Unknown policy budget: #{budget}" \
+            if !EVENT_BUDGETS.include?( budget )
+
+        enforce record(
+            budget_decision(
+                :budget_exhausted, "#{budget}_budget".to_sym, source, url
+            )
+        )
+    end
+
+    def remaining( budget )
+        option = EVENT_BUDGETS.fetch budget.to_sym
+        @mutex.synchronize do
+            [@options.policy.send( option ) - @counters[budget.to_sym], 0].max
+        end
+    end
+
+    def decisions
+        @mutex.synchronize { @decisions.dup.freeze }
     end
 
     def counters
@@ -139,6 +235,14 @@ class Policy
             budgets:         budgets,
             sensitive_paths: @options.policy.sensitive_paths.dup.freeze
         }.freeze
+    end
+
+    def report
+        {
+            manifest:  manifest,
+            counters:  counters,
+            decisions: decisions.map(&:to_h)
+        }
     end
 
     def decide( url, source: :http, redirect_from: nil )
@@ -252,16 +356,40 @@ class Policy
         end
 
         return copy_decision( target, :budget_exhausted, :duration_budget ) \
-            if @clock.call - @started_at >= @options.policy.duration_limit
+            if duration_exhausted?
         return copy_decision( target, :budget_exhausted, :request_budget ) \
             if @counters[:requests] >= @options.policy.request_limit
         return copy_decision( target, :budget_exhausted, :mutation_budget ) \
             if mutation &&
                 @counters[:mutations] >= @options.policy.mutation_limit
+        return copy_decision( target, :budget_exhausted, :response_bytes_budget ) \
+            if event_budget_exhausted?( :response_bytes, 1 )
+        return copy_decision(
+            target, :budget_exhausted, :decompressed_bytes_budget
+        ) if event_budget_exhausted?( :decompressed_bytes, 1 )
 
         @counters[:requests] += 1
         @counters[:mutations] += 1 if mutation
         copy_decision target, :admitted, :request_admitted
+    end
+
+    def duration_exhausted?
+        @clock.call - @started_at >= @options.policy.duration_limit
+    end
+
+    def event_budget_exhausted?( budget, amount )
+        @counters[budget] + amount >
+            @options.policy.send( EVENT_BUDGETS.fetch( budget ) )
+    end
+
+    def budget_decision( status, reason, source, url )
+        uri = Arachni::URI( url )
+        return decision( status, reason, source ) if !uri
+
+        decision(
+            status, reason, source, uri.scheme.to_s.downcase,
+            canonical_host( uri.host ), uri.port
+        )
     end
 
     def copy_decision( original, status, reason )

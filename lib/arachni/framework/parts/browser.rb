@@ -87,7 +87,7 @@ module Browser
         page = result.is_a?( Page ) ? result : result.page
 
         synchronize do
-            return if !push_to_page_queue page
+            return if !push_to_page_queue page, source: :browser
 
             print_status "Got new page from the browser-cluster: #{page.dom.url}"
             print_info "DOM depth: #{page.dom.depth} (Limit: #{options.scope.dom_depth_limit})"

@@ -20,9 +20,9 @@ class Policy < Arachni::OptionGroup
         mutation_limit:             5_000,
         concurrency_limit:             10,
         redirect_limit:                 5,
-        response_bytes_limit:     500_000,
-        decompression_bytes_limit: 2_000_000,
-        retry_limit:                    2,
+        response_bytes_limit:      50_000_000,
+        decompression_bytes_limit: 100_000_000,
+        retry_limit:                     5,
         browser_event_limit:        1_000,
         duration_limit:             3_600
     }.freeze

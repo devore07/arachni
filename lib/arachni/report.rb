@@ -34,6 +34,10 @@ class Report
     #   Plugin results.
     attr_accessor :plugins
 
+    # @return    [Hash]
+    #   Policy manifest, counters, and bounded admission decisions.
+    attr_accessor :policy
+
     # @return    [Time]
     #   The date and time when the scan started.
     attr_accessor :start_datetime
@@ -48,6 +52,7 @@ class Report
         @version     ||= Arachni::VERSION
         @seed        ||= Arachni::Utilities.random_seed
         @plugins     ||= {}
+        @policy      ||= {}
         @sitemap     ||= {}
         self.options ||= Options
         @issues      ||= {}
@@ -83,6 +88,10 @@ class Report
 
     def plugins=( plugins )
         @plugins = Support::Secrets.redact( plugins || {} )
+    end
+
+    def policy=( policy )
+        @policy = Support::Secrets.redact( policy || {} )
     end
 
     # @param    [Array<Issue>]  issues
@@ -196,6 +205,7 @@ class Report
             finish_datetime: @finish_datetime.to_s,
             delta_time:      delta_time,
             issues:          issues.map(&:to_h),
+            policy:          @policy,
             plugins:         @plugins.dup
         }
 
@@ -228,6 +238,7 @@ class Report
             url:             url,
             checks:          @options[:checks],
             plugins:         @options[:plugins].keys,
+            policy:          @policy,
             issues: {
                 total:       @issues.size,
                 by_severity: by_severity,
