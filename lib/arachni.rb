@@ -79,7 +79,8 @@ module Arachni
 end
 
 if !Arachni.jruby?
-    require 'oj_mimic_json'
+    require 'oj'
+    Oj.mimic_JSON
 end
 
 require_relative 'arachni/version'

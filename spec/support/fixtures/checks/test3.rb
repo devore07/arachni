@@ -11,7 +11,7 @@ class Arachni::Checks::Test3 < Arachni::Check::Base
     prefer :test2
 
     def run
-        Arachni::HTTP::Client.get( "http://localhost/#{shortname}" ){}
+        Arachni::HTTP::Client.get( "http://127.0.0.1/#{shortname}" ){}
     end
 
     def self.info

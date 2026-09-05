@@ -16,14 +16,15 @@ describe name_from_filename do
         end
 
         issue = Factory[:active_issue].tap { |issue| issue.vector.method = :stuff2 }
-
-        (@uniformals.flatten | [issue]).each { |i| Arachni::Data.issues << i }
+        @issues = @uniformals.flatten | [issue]
     end
+
+    before { @issues.each { |issue| framework.runtime.data.issues << issue } }
 
     it 'logs digests of issues which affect similar parameters across multiple pages' do
         run
 
-        expect(actual_results[0].sort).to eq(@uniformals[1].map(&:digest).sort)
-        expect(actual_results[1].sort).to eq(@uniformals[0].map(&:digest).sort)
+        expected = @uniformals.map { |issues| issues.map(&:digest).sort }
+        expect(actual_results.map(&:sort)).to match_array(expected)
     end
 end

@@ -67,10 +67,14 @@ describe Arachni::HTTP::ProxyServer do
         end
 
         it 'transcodes to UTF-8' do
-            proxy = described_class.new
+            encoding = nil
+            proxy = described_class.new(
+                response_handler: proc { |_, response| encoding = response.body.encoding.name }
+            )
             proxy.start_async
+            via_proxy( proxy, url )
 
-            expect(via_proxy( proxy, url ).body.encoding.name).to eq 'UTF-8'
+            expect(encoding).to eq 'UTF-8'
         end
     end
 
@@ -202,7 +206,6 @@ describe Arachni::HTTP::ProxyServer do
 
                 expect(request.headers_string.split( "\r\n" ).sort).to eq(
                     ("POST / HTTP/1.1\r\n" <<
-                    "Authorization: Basic Og==\r\n" <<
                     "Host: #{request.parsed_url.host}:#{request.parsed_url.port}\r\n" <<
                     "Accept-Encoding: gzip, deflate\r\n" <<
                     "User-Agent: Typhoeus - https://github.com/typhoeus/typhoeus\r\n" <<

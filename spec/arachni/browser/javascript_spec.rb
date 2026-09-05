@@ -25,12 +25,11 @@ describe Arachni::Browser::Javascript do
         context 'when it exceeds Options.browser_cluster.job_timeout' do
             it 'returns' do
                 Arachni::Options.browser_cluster.job_timeout = 5
-                t = Time.now
-
                 @browser.load "#{@taint_tracer_url}/debug"
 
                 allow(subject).to receive(:ready?) { false }
 
+                t = Time.now
                 subject.wait_till_ready
                 passed = (Time.now - t).floor
 

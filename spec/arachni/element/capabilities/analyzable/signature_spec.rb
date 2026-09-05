@@ -172,6 +172,8 @@ describe Arachni::Element::Capabilities::Analyzable::Signature do
                     end
 
                     context 'when the payloads are per platform' do
+                        before { @positive.platforms.os.clear }
+
                         it 'only tries to matches the regexps for that platform' do
                             issues = []
                             Arachni::Data.issues.on_new_pre_deduplication do |issue|

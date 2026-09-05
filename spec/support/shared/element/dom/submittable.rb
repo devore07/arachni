@@ -78,8 +78,10 @@ shared_examples_for 'submittable_dom' do
                     called = false
                     title = 'Injected title'
 
-                    subject.submit custom_code: "document.title = #{title.inspect}" do |page|
-                        expect(Nokogiri::HTML(page.body).css('title').text).to eq(title)
+                    subject.submit custom_code: "window.arachniCustomCodeTest = #{title.inspect}" do |page|
+                        expect(page.performer.browser.javascript.run(
+                            'return window.arachniCustomCodeTest'
+                        )).to eq(title)
                         called = true
                     end
 

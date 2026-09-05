@@ -29,11 +29,11 @@ get '/sleep' do
 end
 
 get '/verification_fail' do
-    @@called ||= false
+    $called ||= false
 
-    if !@@called
+    if !$called
         sleep params[:sleep].to_f
-        @@called = true
+        $called = true
     end
 
     'Stuff'

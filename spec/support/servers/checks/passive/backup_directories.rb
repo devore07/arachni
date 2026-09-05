@@ -9,9 +9,9 @@ end
 
 get( '/some_directory/' ){}
 
-current_check.formats.each do |format|
-    path = format.gsub( '[name]', 'some_directory' )
-    get '/' + path do
-        path
-    end
+paths = current_check.formats.map { |format| format.gsub( '[name]', 'some_directory' ) }
+get '/*' do
+    path = URI::DEFAULT_PARSER.unescape( params[:splat].first )
+    pass if !paths.include?( path )
+    path
 end

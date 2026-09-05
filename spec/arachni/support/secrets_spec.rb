@@ -186,6 +186,14 @@ describe Arachni::Support::Secrets do
         expect(redacted[:form]).to include('safe=evidence')
     end
 
+    it 'does not mistake namespaced element classes for cookie headers' do
+        class_name = 'Arachni::Element::Cookie::DOM'
+
+        expect(subject.redact( class_name )).to eq(class_name)
+        expect(subject.redact( 'Cookie: session=secret' )).
+            to eq("Cookie: #{described_class::REDACTED}")
+    end
+
     it 'keeps process handoffs, reports, snapshots, and CLI output free of the sentinel' do
         encoded_handoff = Arachni::Processes::Manager.instance.send(
             :encode_handoff,

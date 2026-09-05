@@ -16,7 +16,7 @@ def get_variations( platform, str )
     time = str.scan( Regexp.new( REGEXP[platform] ) ).flatten.first
     return if !time
 
-    sleep( Integer( time ) ) if time
+    sleep( Integer( time ) / 1000.0 ) if time
 end
 
 before do

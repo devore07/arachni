@@ -10,7 +10,7 @@ describe Arachni::RPC::Server::Dispatcher::Node do
         @get_node = proc do |port = available_port|
             Arachni::Options.rpc.server_port = port
 
-            Arachni::Processes::Manager.spawn( :node )
+            Arachni::Processes::Manager.spawn( :node, fork: true )
 
             c = Arachni::RPC::Client::Base.new(
                 Arachni::Options,

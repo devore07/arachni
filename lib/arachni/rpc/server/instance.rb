@@ -124,6 +124,7 @@ class Instance
 
         @framework      = Server::Framework.new( Options.copy( @options ) )
         @active_options = Server::ActiveOptions.new( @framework )
+        @processes      = Processes::Manager.send( :new, @framework.runtime )
 
         @server = Base.new( @options, token )
         @server.logger.level = @options.datastore.log_level if @options.datastore.log_level
@@ -653,6 +654,7 @@ class Instance
             end
 
             t.each(&:join)
+            @processes.stop_all
             @server.shutdown
 
             block.call true if block_given?
@@ -797,7 +799,7 @@ class Instance
             instance_info[:url] =
                 "#{@framework.options.rpc.server_address}:#{options[:port]}"
 
-            pid = @framework.runtime.processes.spawn( :instance, options )
+            pid = @processes.spawn( :instance, options )
             @consumed_pids << pid
 
             Client::Instance.when_ready( instance_info[:url], instance_info[:token] ) do

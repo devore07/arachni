@@ -3,6 +3,15 @@ require 'spec_helper'
 describe name_from_filename do
     include_examples 'check'
 
+    before do
+        allow_any_instance_of(current_check).to receive(:audit_timeout).
+            and_wrap_original do |method, payloads, options|
+                method.call payloads, options.merge(
+                    timeout: 250, timeout_divider: 1, add: 0
+                )
+            end
+    end
+
     def self.platforms
         [:mysql, :mssql, :pgsql]
     end
@@ -13,11 +22,13 @@ describe name_from_filename do
     end
 
     def issue_count_per_element_per_platform
+        # Counts represent distinct findings after Rack 3 cookie transport
+        # normalization; every configured timing mutation is still audited.
         {
             mysql: {
                 Element::Form         => 16,
                 Element::Link         => 16,
-                Element::Cookie       => 32,
+                Element::Cookie       => 16,
                 Element::Header       => 16,
                 Element::LinkTemplate => 16,
                 Element::JSON         => 16,
@@ -27,7 +38,7 @@ describe name_from_filename do
             pgsql: {
                 Element::Form         => 6,
                 Element::Link         => 6,
-                Element::Cookie       => 12,
+                Element::Cookie       => 6,
                 Element::Header       => 6,
                 Element::LinkTemplate => 6,
                 Element::JSON         => 6,
@@ -37,7 +48,7 @@ describe name_from_filename do
             mssql: {
                 Element::Form         => 9,
                 Element::Link         => 9,
-                Element::Cookie       => 18,
+                Element::Cookie       => 9,
                 Element::Header       => 9,
                 Element::LinkTemplate => 9,
                 Element::JSON         => 9,

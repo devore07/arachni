@@ -431,7 +431,7 @@ module Secrets
         return redacted if !redacted.valid_encoding?
 
         redacted.gsub!(
-            /(\b(?:authorization|proxy-authorization|cookie|set-cookie|
+            /((?<!:)\b(?:authorization|proxy-authorization|cookie|set-cookie|
                 x-api-key|api-key|x-auth-token)\s*:\s*)([^\r\n]*)/ix,
             "\\1#{REDACTED}"
         )

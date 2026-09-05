@@ -4,7 +4,24 @@ This baseline exists only to make the contained Ruby 2.7 scanner reproducible
 while its unsafe paths are replaced. It is EOL, unsupported, and must not be
 published as a production runtime.
 
-## Locked runtime
+## Current supported worker
+
+Normal development and fixture-only scanning use the pinned A7 worker:
+
+- Base: `ruby:3.4.10-slim-trixie@sha256:614edae6a80eb2a7cf1984f03a6d814f523a48355e8f96deb5ddd25faa86353e`
+- Ruby: `3.4.10`
+- Bundler: `4.0.17`
+- Lockfile SHA-256: `2e6661ce909d431d5212ea13dd5ef32564e826bbce191ce1f13577a55a09a202`
+- Installed dependency graph SHA-256: `a6e8fd4125cf852328983c3ab50a1f3786e7c528834c18857e94c01d5e374cbb`
+- Chrome Headless Shell/ChromeDriver: `151.0.7922.47`
+
+Run `./script/worker clean-build` twice and compare
+`./script/worker dependencies` output. The GitHub Advisory Database returned no
+known advisories for Arachni plus the exact 71-component gem SBOM at
+`2026-08-02T04:17:08Z`; an exact-version OSV query independently returned zero.
+The retained audit and SBOM under `evidence/` are keyed to this graph.
+
+## Historical locked runtime
 
 - Base: `ruby:2.7.5-bullseye@sha256:365df8a52b0cb34939e59c69136f7488aa8d7a8f4c2711af0a1bc25b8e8e6471`
 - Ruby: `2.7.5p203` on `aarch64-linux`
@@ -21,23 +38,21 @@ published as a production runtime.
 no dependency, constraint, or resolved version was added, upgraded, or
 substituted. `BUNDLE_FROZEN=true` now makes lock drift a build failure.
 
-Run `./script/worker clean-build` twice and compare
-`./script/worker dependencies` output. Both the lockfile and dependency-graph
-fingerprints must match. The command also runs `bundle check` inside the
-worker, so package verification does not depend on host Ruby.
+These fingerprints are retained A2/A3 evidence. Current `./script/worker`
+commands target the supported A7 worker above and are not expected to reproduce
+the historical Ruby 2.7 graph.
 
-The legacy runtime and base remain the named compatibility and support
-blockers. A read-only GitHub Advisory Database sweep refreshed at
+The legacy runtime and base were the named compatibility and support blockers.
+A read-only GitHub Advisory Database sweep refreshed at
 `2026-07-31T07:14:05Z` matched 73 records against installed versions: 71 are
 active and 2 are withdrawn. Active matches comprise 1 critical, 30 high, 20
 medium, and 20 low advisories. The critical match is
 `GHSA-353f-x4gh-cqq8` for Nokogiri `1.15.7`; Bundler, concurrent-ruby, msgpack,
 net-imap, Nokogiri, Oj, Puma, Rack, and Sinatra also match active advisories.
 
-This is containment evidence, not risk acceptance or a clean audit. A2 adds no
-audit or license-inventory dependency; A3 owns the repeatable audit/SBOM gate,
-and A7 must resolve or explicitly accept remaining findings before the legacy
-runtime can leave characterization-only use.
+This was containment evidence, not risk acceptance or a clean audit. The
+legacy runtime remains characterization-only; the A7 worker above replaces it
+for normal development and scanning.
 
 `./script/worker audit` and `./script/worker sbom` emit deterministic JSON.
 `./script/worker evidence-check` verifies those outputs against the retained

@@ -46,7 +46,7 @@ describe name_from_filename do
             },
             asp:    {
                 Element::Form         => 8,
-                Element::Link         => 5,
+                Element::Link         => 7,
                 Element::Cookie       => 4,
                 Element::Header       => 4,
                 Element::LinkTemplate => 8,

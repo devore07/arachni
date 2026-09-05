@@ -2,13 +2,13 @@ require 'spec_helper'
 
 describe Arachni::BrowserCluster::Jobs::DOMExploration::EventTrigger do
     before do
-        @cluster = Arachni::BrowserCluster.new
-
         browser = Arachni::Browser.new
         browser.load url
 
         browser.each_element_with_events { |element, _| @element = element }
         browser.shutdown
+
+        @cluster = Arachni::BrowserCluster.new
     end
 
     let(:url) do

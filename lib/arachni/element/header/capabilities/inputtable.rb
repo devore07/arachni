@@ -18,6 +18,11 @@ module Inputtable
     include Arachni::Element::Capabilities::Inputtable
 
     INVALID_INPUT_DATA = [ "\0" ]
+    INVALID_INPUT_NAME_DATA = [ "\r", "\n" ]
+
+    def valid_input_name?( name )
+        !INVALID_INPUT_NAME_DATA.find { |c| name.include? c }
+    end
 
     def valid_input_data?( data )
         !INVALID_INPUT_DATA.find { |c| data.include? c }

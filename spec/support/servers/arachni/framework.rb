@@ -18,10 +18,10 @@ get '/' do
 end
 
 get '/fail_4_times' do
-    @@tries ||= 0
-    @@tries += 1
+    $tries ||= 0
+    $tries += 1
 
-    if @@tries <= 5
+    if $tries <= 5
         # Return a 0 error code.
         0
     else
@@ -78,6 +78,7 @@ end
 
 get '/sleep' do
     sleep 10
+    'Slept'
 end
 
 get '/redirect' do

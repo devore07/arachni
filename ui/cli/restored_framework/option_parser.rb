@@ -108,7 +108,7 @@ class OptionParser < UI::CLI::OptionParser
 
         @snapshot_path = File.expand_path( @snapshot_path )
 
-        if !File.exists?( @snapshot_path )
+        if !File.exist?( @snapshot_path )
             print_error "Snapshot does not exist: #{@snapshot_path}"
             exit 1
         end

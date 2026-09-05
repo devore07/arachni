@@ -3,6 +3,8 @@ require 'spec_helper'
 describe name_from_filename do
     include_examples 'check'
 
+    before { options.policy.mode = :invasive }
+
     def self.elements
         [ Element::Server ]
     end
@@ -11,5 +13,7 @@ describe name_from_filename do
         1
     end
 
-    easy_test
+    easy_test do
+        expect(framework.runtime.policy.counters[:mutations]).to eq 2
+    end
 end

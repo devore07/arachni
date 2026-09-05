@@ -1,0 +1,69 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require 'fileutils'
+require 'tmpdir'
+require 'zip'
+
+def extract_reviewed_zip(archive_path, destination)
+  root = File.expand_path(destination)
+
+  Zip::File.open(archive_path) do |archive|
+    entries = archive.map do |entry|
+      raise 'unsupported ZIP entry' unless %i[file directory].include?(entry.ftype)
+
+      path = File.expand_path(entry.name, root)
+      raise 'unsafe ZIP path' unless path.start_with?(root + File::SEPARATOR)
+
+      [entry, path]
+    end
+    raise 'duplicate ZIP path' unless entries.map(&:last).uniq.size == entries.size
+
+    entries.each do |entry, path|
+      if entry.directory?
+        FileUtils.mkdir_p(path)
+      else
+        FileUtils.mkdir_p(File.dirname(path))
+        File.open(path, File::WRONLY | File::CREAT | File::EXCL, 0o600) do |file|
+          entry.get_input_stream { |input| IO.copy_stream(input, file) }
+        end
+      end
+    end
+  end
+end
+
+def self_test
+  Dir.mktmpdir('reviewed-zip', '/tmp') do |directory|
+    archive = File.join(directory, 'safe.zip')
+    Zip::OutputStream.open(archive) do |zip|
+      zip.put_next_entry('nested/proof')
+      zip.write('ok')
+    end
+    extract_reviewed_zip(archive, File.join(directory, 'output'))
+    raise 'safe extraction failed' unless
+      File.read(File.join(directory, 'output/nested/proof')) == 'ok'
+
+    Zip::OutputStream.open(archive) do |zip|
+      zip.put_next_entry('../escape')
+      zip.write('unsafe')
+    end
+    begin
+      extract_reviewed_zip(archive, File.join(directory, 'output-2'))
+      raise 'unsafe extraction passed'
+    rescue RuntimeError => e
+      raise unless e.message == 'unsafe ZIP path'
+    end
+    raise 'unsafe extraction escaped' if File.exist?(File.join(directory, 'escape'))
+  end
+
+  puts 'extract-reviewed-zip:self-test:ok'
+end
+
+if ARGV == ['--self-test']
+  self_test
+elsif ARGV.size == 2
+  extract_reviewed_zip(*ARGV)
+else
+  warn 'Usage: extract-reviewed-zip ARCHIVE DESTINATION'
+  exit 64
+end

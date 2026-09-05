@@ -4,24 +4,24 @@ require 'sinatra'
 require 'sinatra/contrib'
 require_relative '../check_server'
 
-@@errors ||= {}
-if @@errors.empty?
+$errors ||= {}
+if $errors.empty?
     Dir.glob( File.dirname( __FILE__ ) + '/sql_injection/**/*' ).each do |path|
-        @@errors[File.basename( path )] = IO.read( path )
+        $errors[File.basename( path )] = IO.read( path )
     end
 end
 
-@@ignore ||= IO.read(
+$ignore ||= IO.read(
     File.dirname( __FILE__ ) +
         '/../../../../../components/checks/active/sql_injection/ignore_substrings'
 )
 
 def variations
-    @@variations ||= [ '"\'`--', ')' ]
+    $variations ||= [ '"\'`--', ')' ]
 end
 
 def get_variations( platform, str )
-    @@errors[platform] if variations.include?( str )
+    $errors[platform] if variations.include?( str )
 end
 
 before do
@@ -39,7 +39,7 @@ before do
     request.body.rewind
 end
 
-@@errors.keys.each do |platform|
+$errors.keys.each do |platform|
     platform_str = platform.to_s
 
     get '/' + platform_str do
@@ -75,7 +75,7 @@ end
     end
 
     get "/#{platform_str}/link/ignore" do
-        @@errors.to_s + @@ignore.to_s
+        $errors.to_s + $ignore.to_s
     end
 
     get "/#{platform_str}/link-template" do

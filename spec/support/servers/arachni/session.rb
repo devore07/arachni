@@ -91,10 +91,10 @@ get '/javascript_login' do
 end
 
 get '/disappearing_login' do
-    @@visited ||= 0
-    @@visited += 1
+    $visited ||= 0
+    $visited += 1
 
-    next if @@visited < 5
+    next if $visited < 5
 
     cookies[:you_need_to] = 'preserve this'
 

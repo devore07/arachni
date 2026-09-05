@@ -341,7 +341,7 @@ module Utilities
         end
     end
 
-    # @return   [Fixnum]
+    # @return   [Integer]
     #   Random available port number.
     def available_port
         available_port_mutex.synchronize do
@@ -380,7 +380,7 @@ module Utilities
 
     # Checks whether the port number is available.
     #
-    # @param    [Fixnum]  port
+    # @param    [Integer] port
     #
     # @return   [Bool]
     def port_available?( port )

@@ -3,6 +3,8 @@ require 'spec_helper'
 describe Arachni::Framework::Parts::State do
     include_examples 'framework'
 
+    before( :each ) { Arachni::Options.snapshot.save_path = Dir.tmpdir }
+
     describe '#scanning?' do
         it "delegates to #{Arachni::State::Framework}#scanning?" do
             allow(subject.state).to receive(:scanning?) { :stuff }
@@ -32,7 +34,7 @@ describe Arachni::Framework::Parts::State do
 
     describe '#abort' do
         it 'aborts the system' do
-            @options.paths.checks  = fixtures_path + '/signature_check/'
+            Arachni::Options.paths.checks = fixtures_path + '/signature_check/'
 
             Arachni::Framework.new do |f|
                 f.options.url = web_server_url_for :framework_multi
@@ -76,7 +78,7 @@ describe Arachni::Framework::Parts::State do
 
     describe '#suspend' do
         it 'suspends the system' do
-            @options.paths.checks  = fixtures_path + '/signature_check/'
+            Arachni::Options.paths.checks = fixtures_path + '/signature_check/'
 
             Arachni::Framework.new do |f|
                 f.options.url = web_server_url_for :framework_multi
@@ -149,8 +151,8 @@ describe Arachni::Framework::Parts::State do
         context "when #{Arachni::OptionGroups::Snapshot}#save_path" do
             context 'is a directory' do
                 it 'stores the snapshot under it' do
-                    @options.paths.checks       = fixtures_path + '/signature_check/'
-                    @options.snapshot.save_path = Dir.tmpdir
+                    Arachni::Options.paths.checks = fixtures_path + '/signature_check/'
+                    Arachni::Options.snapshot.save_path = Dir.tmpdir
 
                     Arachni::Framework.new do |f|
                         f.options.url = web_server_url_for :framework_multi
@@ -178,8 +180,8 @@ describe Arachni::Framework::Parts::State do
 
             context 'is a file path' do
                 it 'stores the snapshot there' do
-                    @options.paths.checks       = fixtures_path + '/signature_check/'
-                    @options.snapshot.save_path = "#{Dir.tmpdir}/snapshot"
+                    Arachni::Options.paths.checks = fixtures_path + '/signature_check/'
+                    Arachni::Options.snapshot.save_path = "#{Dir.tmpdir}/snapshot"
 
                     Arachni::Framework.new do |f|
                         f.options.url = web_server_url_for :framework_multi
@@ -209,7 +211,7 @@ describe Arachni::Framework::Parts::State do
 
     describe '#restore' do
         it 'restores a suspended scan' do
-            @options.paths.checks  = fixtures_path + '/signature_check/'
+            Arachni::Options.paths.checks = fixtures_path + '/signature_check/'
 
             logged_issues = 0
             Arachni::Framework.new do |f|
@@ -236,7 +238,7 @@ describe Arachni::Framework::Parts::State do
             end
 
             reset_options
-            @options.paths.checks  = fixtures_path + '/signature_check/'
+            Arachni::Options.paths.checks = fixtures_path + '/signature_check/'
 
             Arachni::Framework.new do |f|
                 f.restore @snapshot

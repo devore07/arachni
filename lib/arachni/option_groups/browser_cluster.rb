@@ -69,7 +69,7 @@ class BrowserCluster < Arachni::OptionGroup
         wait_for_timers:     false,
         browser_path:        nil,
         driver_path:         nil,
-        pool_size:           4,
+        pool_size:           1,
         # Not actually a timeout for the job anymore, sets a timeout for Selenium
         # communication HTTP requests.
         # Name hijacked for compatibility, but should probably change in the

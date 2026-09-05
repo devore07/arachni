@@ -15,8 +15,8 @@ describe Arachni::HTTP::Client::Dynamic404Handler do
 
     describe '#_404?' do
         context 'when not dealing with a redirect' do
-            context 'to an outside custom 404' do
-                it 'returns true' do
+            context 'to an outside origin denied by policy' do
+                it 'aborts the check' do
                     @dynamic_404_handler_redirect_1 =
                         web_server_url_for( :dynamic_404_handler_redirect_1 )
 
@@ -37,11 +37,14 @@ describe Arachni::HTTP::Client::Dynamic404Handler do
                         mode:            :sync
                     )
 
-                    bool = false
+                    bool = nil
                     subject._404?( response ) { |c_bool| bool = c_bool }
                     client.run
 
-                    expect(bool).to be_true
+                    expect(bool).to be_nil
+                    expect(
+                        Arachni::Runtime.current.policy.decisions.map(&:reason)
+                    ).to include(:redirect_port_escape)
                 end
             end
         end
@@ -189,15 +192,17 @@ describe Arachni::HTTP::Client::Dynamic404Handler do
                 context 'and the handler is pre-dash sensitive' do
                     context 'and is found' do
                         it 'returns false' do
-                            res = nil
-                            client.get( url + 'advanced/sensitive-dash/pre/blah-html' ) { |c_res| res = c_res }
-                            client.run
+                            2.times do
+                                res = nil
+                                client.get( url + 'advanced/sensitive-dash/pre/blah-html' ) { |c_res| res = c_res }
+                                client.run
 
-                            bool = nil
-                            subject._404?( res ) { |c_bool| bool = c_bool }
-                            client.run
+                                bool = nil
+                                subject._404?( res ) { |c_bool| bool = c_bool }
+                                client.run
 
-                            expect(bool).to be_falsey
+                                expect(bool).to be_falsey
+                            end
                         end
                     end
 
@@ -219,15 +224,17 @@ describe Arachni::HTTP::Client::Dynamic404Handler do
                 context 'and the handler is post-dash sensitive' do
                     context 'and is found' do
                         it 'returns false' do
-                            res = nil
-                            client.get( url + 'advanced/sensitive-dash/post/blah-html' ) { |c_res| res = c_res }
-                            client.run
+                            2.times do
+                                res = nil
+                                client.get( url + 'advanced/sensitive-dash/post/blah-html' ) { |c_res| res = c_res }
+                                client.run
 
-                            bool = nil
-                            subject._404?( res ) { |c_bool| bool = c_bool }
-                            client.run
+                                bool = nil
+                                subject._404?( res ) { |c_bool| bool = c_bool }
+                                client.run
 
-                            expect(bool).to be_falsey
+                                expect(bool).to be_falsey
+                            end
                         end
                     end
 

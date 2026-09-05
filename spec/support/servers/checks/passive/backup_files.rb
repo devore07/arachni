@@ -21,16 +21,15 @@ current_check::IGNORE_EXTENSIONS.each do |extension|
     get( '/some_media.' + extension ){}
 end
 
-current_check.formats.each do |format|
-    path = format.gsub( '[name]', 'some_filename' ).gsub( '[extension]', 'php' )
-    get '/' + path do
-        path
-    end
-
-    current_check::IGNORE_EXTENSIONS.each do |extension|
-        path = format.gsub( '[name]', 'some_media' ).gsub( '[extension]', extension )
-        get '/' + path do
-            path
+paths = current_check.formats.flat_map do |format|
+    [format.gsub( '[name]', 'some_filename' ).gsub( '[extension]', 'php' )] +
+        current_check::IGNORE_EXTENSIONS.map do |extension|
+            format.gsub( '[name]', 'some_media' ).gsub( '[extension]', extension )
         end
-    end
+end
+
+get '/*' do
+    path = URI::DEFAULT_PARSER.unescape( params[:splat].first )
+    pass if !paths.include?( path )
+    path
 end

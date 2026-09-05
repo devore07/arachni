@@ -18,7 +18,8 @@ describe Arachni::Utilities do
 
     describe '#caller_name' do
         it 'returns the filename of the caller' do
-            expect(subject.caller_name).to eq('instance_eval_with_args')
+            caller = -> { subject.caller_name }
+            expect(-> { caller.call }.call).to eq('utilities_spec')
         end
     end
 

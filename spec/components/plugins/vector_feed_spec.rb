@@ -115,8 +115,9 @@ describe name_from_filename do
                 oks += 1
             end
 
-            if page.headers.any?
-                header = v.select { |vector| vector['type'] == 'header' }.first
+            header = v.select { |vector| vector['type'] == 'header' }.first
+            if page.url == header['action']
+                expect(page.headers.size).to eq(1)
                 expect(page.headers.first.action).to eq(header['action'])
                 expect(page.headers.first.inputs).to eq(header['inputs'])
 
@@ -184,22 +185,22 @@ describe name_from_filename do
 
         describe ':yaml_file' do
             it 'unserializes the given string and forward the given vectors to the framework to be audited' do
-                File.open( 'yaml_file.yml', 'w' ){ |f| f.write( YAML.dump( vectors ) ) }
+                File.open( outfile, 'w' ){ |f| f.write( YAML.dump( vectors ) ) }
 
-                options.plugins[component_name] = { 'yaml_file' => 'yaml_file.yml' }
+                options.plugins[component_name] = { 'yaml_file' => outfile }
                 run_test
 
-                File.delete( 'yaml_file.yml' )
+                File.delete( outfile )
             end
 
             it 'supports multiple documents in the same file' do
-                File.open( 'yaml_file.yml', 'w' ){ |f| f.write( YAML.dump( vectors[1..-1] ) ) }
-                File.open( 'yaml_file.yml', 'a' ){ |f| f.write( YAML.dump( vectors.first ) ) }
+                File.open( outfile, 'w' ){ |f| f.write( YAML.dump( vectors[1..-1] ) ) }
+                File.open( outfile, 'a' ){ |f| f.write( YAML.dump( vectors.first ) ) }
 
-                options.plugins[component_name] = { 'yaml_file' => 'yaml_file.yml' }
+                options.plugins[component_name] = { 'yaml_file' => outfile }
                 run_test
 
-                File.delete( 'yaml_file.yml' )
+                File.delete( outfile )
             end
 
         end

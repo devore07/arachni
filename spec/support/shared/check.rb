@@ -35,8 +35,8 @@ shared_examples_for 'check' do
         # Do not deduplicate, the check tests need to see everything.
         current_check.instance_eval { define_method( :skip? ) { |_| false } }
 
-        Arachni::Data.issues.do_not_store
-        Arachni::Data.issues.on_new_pre_deduplication do |issue|
+        framework.runtime.data.issues.do_not_store
+        framework.runtime.data.issues.on_new_pre_deduplication do |issue|
             @issues << issue
 
             # Leave this here, helps us save every kind of issue in order to test
@@ -66,28 +66,16 @@ shared_examples_for 'check' do
         end
 
         context 'when it has references' do
-            it 'they are still available' do
+            it 'they are absolute HTTP(S) URLs' do
                 if !(current_check.info[:issue] && current_check.info[:issue][:references])
                     next
                 end
 
-                hydra = Typhoeus::Hydra.new
-
-                current_check.info[:issue][:references].each do |title, url|
-                    r = Typhoeus::Request.new(
-                        url,
-                        followlocation: true,
-                        headers:        {
-                            'User-Agent' => 'Mozilla/5.0 (Windows NT x.y; rv:10.0) Gecko/20100101 Firefox/10.0'
-                        }
-                    )
-                    r.on_complete do |response|
-                        expect(response.code).to eq(200), "#{response.code} -- #{title} => #{url}"
-                    end
-                    hydra.queue r
+                current_check.info[:issue][:references].each_value do |url|
+                    uri = ::URI.parse url
+                    expect(uri.absolute?).to be true
+                    expect(%w[http https]).to include uri.scheme
                 end
-
-                hydra.run
             end
         end
     end
@@ -126,8 +114,24 @@ shared_examples_for 'check' do
             raise 'No issue count provided via a suitable method.'
         end
 
-        options.url = url + platform.to_s
-        options.scope.include_path_patterns = options.url
+        platform_url = url + platform.to_s
+        options.url = run_checks ? target_url( element, platform ) : platform_url
+        options.scope.include_path_patterns = options.url.split( '?', 2 ).first
+        if options.url != platform_url
+            framework.http.get platform_url, mode: :sync, update_cookies: true
+        end
+        options.policy.request_limit = 100_000
+        options.policy.mutation_limit = 100_000
+        options.scope.directory_depth_limit +=
+            ::URI.parse( options.url ).path.count( '/' ) -
+            ::URI.parse( platform_url ).path.count( '/' )
+        if %w[insecure_cookies xss xss_script_context].include?( @name )
+            options.scope.dom_depth_limit = 1
+        elsif ![:json, :xml].include?( element.type ) &&
+            !element.type.to_s.end_with?( '_dom' )
+
+            options.scope.dom_depth_limit = 0
+        end
 
         audit element, run_checks
 
@@ -152,6 +156,18 @@ shared_examples_for 'check' do
 
     def issues
         @issues
+    end
+
+    def target_url( element, platform )
+        target = url + platform.to_s
+        return target if self.class.elements.size == 1
+
+        path = element.type.to_s.sub( /_dom\z/, '' )
+        path = 'link-template' if path == 'link_template'
+        path = 'input' if path == 'ui_input'
+        target = "#{target.chomp( '/' )}/#{path}"
+        target << '/' if @name == 'xss_event'
+        target
     end
 
     def issue_count

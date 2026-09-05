@@ -80,7 +80,7 @@ get '/link/straight' do
 end
 
 get '/link/double_encoded' do
-    get_variations( URI.decode( params['input'] ) )
+    get_variations( URI::DEFAULT_PARSER.unescape( params['input'] ) )
 end
 
 get '/link/append' do
@@ -122,7 +122,7 @@ end
 
 get '/link-template/double_encoded/input/*/stuff' do
     val = params[:splat].first
-    get_variations( URI.decode( val ) )
+    get_variations( URI::DEFAULT_PARSER.unescape( val ) )
 end
 
 get '/link-template/append/input/*/stuff' do
@@ -180,7 +180,7 @@ get '/form/straight' do
 end
 
 get '/form/double_encoded' do
-    get_variations( URI.decode( params['input'].to_s ) )
+    get_variations( URI::DEFAULT_PARSER.unescape( params['input'].to_s ) )
 end
 
 get '/form/append' do
@@ -230,7 +230,7 @@ get '/cookie/double_encoded' do
     default = 'cookie value'
     cookies['cookie'] ||= default
 
-    get_variations( URI.decode( cookies['cookie'] ) )
+    get_variations( URI::DEFAULT_PARSER.unescape( cookies['cookie'] ) )
 end
 
 get '/cookie/append' do
@@ -276,7 +276,7 @@ get '/nested_cookie/double_encoded' do
 
     value = Arachni::NestedCookie.parse_inputs( cookies['nested_cookie'] )['name'].to_s
 
-    get_variations( ::URI.decode( value ) )
+    get_variations( ::URI::DEFAULT_PARSER.unescape( value ) )
 end
 
 get '/header' do
@@ -303,7 +303,7 @@ get '/header/double_encoded' do
     default = 'arachni_user'
     return if !env['HTTP_USER_AGENT']
 
-    get_variations( URI.decode( env['HTTP_USER_AGENT'] ) )
+    get_variations( URI::DEFAULT_PARSER.unescape( env['HTTP_USER_AGENT'] ) )
 end
 
 get '/header/append' do

@@ -4,19 +4,19 @@ require 'sinatra'
 require 'sinatra/contrib'
 require_relative '../check_server'
 
-@@errors ||= {}
-if @@errors.empty?
+$errors ||= {}
+if $errors.empty?
     Dir.glob( File.dirname( __FILE__ ) + '/xpath_injection/*' ).each do |path|
-        @@errors[File.basename( path )] = IO.read( path )
+        $errors[File.basename( path )] = IO.read( path )
     end
 end
 
 def variations
-    @@variations ||= %w('" ]]]]]]]]] <!--)
+    $variations ||= %w('" ]]]]]]]]] <!--)
 end
 
 def get_variations( str )
-    @@errors.to_s if variations.include?( str )
+    $errors.to_s if variations.include?( str )
 end
 
 before do

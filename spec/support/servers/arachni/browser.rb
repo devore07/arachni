@@ -2,14 +2,15 @@ require 'sinatra'
 require 'sinatra/contrib'
 require_relative '../../../../lib/arachni'
 
-@@hit_count       ||= 0
-@@image_hit_count ||= 0
+$hit_count       ||= 0
+$image_hit_count ||= 0
 
 get '/' do
-    @@hit_count += 1
+    $hit_count += 1
 
-    cookies['This name should be updated; and properly escaped'] =
-        'This value should be updated; and properly escaped'
+    headers 'Set-Cookie' =>
+        'This+name+should+be+updated%3B+and+properly+escaped=' \
+        'This+value+should+be+updated%3B+and+properly+escaped; HttpOnly'
 
     <<HTML
 <html>
@@ -608,7 +609,7 @@ HTML
 end
 
 get '/test.png' do
-    @@image_hit_count += 1
+    $image_hit_count += 1
     200
 end
 
@@ -646,6 +647,7 @@ end
 get '/lots_of_sinks' do
     <<-EOHTML
     <html>
+        <style>form { min-height: 1px; }</style>
         <script>
             function onClick( some, arguments, here ) {
                 #{params[:input]};
@@ -1238,6 +1240,7 @@ get '/explore-new-window' do
     <body>
 
         <div id="my-div" onclick="oldWindowEvent();">
+            Trigger old window event
         </div>
 
         <a href="javascript:window.open( '/new-window', 'new-window', 'resizable=yes,width=500,height=400');">
@@ -1473,15 +1476,15 @@ HTML
 end
 
 get '/hit-count' do
-    @@hit_count.to_s
+    $hit_count.to_s
 end
 
 get '/image-hit-count' do
-    @@image_hit_count.to_s
+    $image_hit_count.to_s
 end
 
 get '/clear-hit-count' do
-    @@image_hit_count = @@hit_count = 0
+    $image_hit_count = $hit_count = 0
 end
 
 get '/to_page/input/with_events' do

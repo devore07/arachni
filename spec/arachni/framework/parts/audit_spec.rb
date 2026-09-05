@@ -70,7 +70,7 @@ describe Arachni::Framework::Parts::Audit do
     context 'when unable to get a response for the given URL' do
         context 'due to a network error' do
             it 'returns an empty sitemap and have failures' do
-                @options.url = 'http://blahaha'
+                @options.url = 'http://127.0.0.1:1'
                 @options.scope.restrict_paths = [@options.url]
 
                 subject.checks.load :signature
@@ -170,7 +170,7 @@ describe Arachni::Framework::Parts::Audit do
         end
 
         it "runs checks without platforms before ones with platforms" do
-            @options.paths.checks = fixtures_path + '/checks/'
+            Arachni::Options.paths.checks = fixtures_path + '/checks/'
 
             Arachni::Framework.new do |f|
                 f.checks.load_all
@@ -185,11 +185,11 @@ describe Arachni::Framework::Parts::Audit do
                 f.audit_page page
 
                 expect(responses.sort).to eq(
-                    %w(http://localhost/test3 http://localhost/test
-                        http://localhost/test2).sort
+                    %w(http://127.0.0.1/test3 http://127.0.0.1/test
+                        http://127.0.0.1/test2).sort
                 )
 
-                expect(responses.last).to eq 'http://localhost/test2'
+                expect(responses.last).to eq 'http://127.0.0.1/test2'
             end
         end
 
@@ -311,7 +311,7 @@ describe Arachni::Framework::Parts::Audit do
                         subject.options.audit.elements :links, :forms, :cookies
 
                         subject.checks.load :signature
-                        subject.checks[:signature].platforms << :unix
+                        subject.checks[:signature].platforms.replace [:unix]
 
                         subject.audit_page( Arachni::Page.from_url( @url + '/link' ) )
                         expect(subject.report.issues).to be_any
@@ -325,7 +325,7 @@ describe Arachni::Framework::Parts::Audit do
                         subject.options.audit.elements :links, :forms, :cookies
 
                         subject.checks.load :signature
-                        subject.checks[:signature].platforms << :unix
+                        subject.checks[:signature].platforms.replace [:unix]
 
                         subject.audit_page( Arachni::Page.from_url( @url + '/link' ) )
                         expect(subject.report.issues).to be_empty
@@ -339,7 +339,7 @@ describe Arachni::Framework::Parts::Audit do
                     subject.options.audit.elements :links, :forms, :cookies
 
                     subject.checks.load :signature
-                    subject.checks[:signature].platforms << :unix
+                    subject.checks[:signature].platforms.replace [:unix]
 
                     subject.audit_page( Arachni::Page.from_url( @url + '/link' ) )
                     expect(subject.report.issues).to be_any
@@ -362,7 +362,7 @@ describe Arachni::Framework::Parts::Audit do
 
         context 'when a check fails with an exception' do
             it 'moves to the next one' do
-                @options.paths.checks  = fixtures_path + '/checks/'
+                Arachni::Options.paths.checks = fixtures_path + '/checks/'
 
                 Arachni::Framework.new do |f|
                     f.checks.load_all
@@ -378,7 +378,9 @@ describe Arachni::Framework::Parts::Audit do
 
                     f.audit_page page
 
-                    expect(responses).to eq(%w(http://localhost/test3 http://localhost/test2))
+                    expect(responses).to eq(
+                        %w(http://127.0.0.1/test3 http://127.0.0.1/test2)
+                    )
                 end
             end
         end

@@ -10,7 +10,6 @@ describe Arachni::RPC::Server::ActiveOptions do
 
     before :each do
         @instance = instance_spawn
-        @instance.service.clear_cookies
     end
     after :each do
         if @instance
@@ -48,7 +47,7 @@ describe Arachni::RPC::Server::ActiveOptions do
             expect(h['scope']['include_path_patterns']).to eq( opts['scope']['include_path_patterns'] )
             expect(h['scope']['redundant_path_patterns']).to eq( opts['scope']['redundant_path_patterns'] )
 
-            expect(h['datastore']).to eq(opts['datastore'])
+            expect(h['datastore']).to include(opts['datastore'])
 
             expect(@instance.service.cookies.map { |c| Arachni::Cookie.from_rpc_data c }).to eq([
                 Arachni::Cookie.new( url: opts['url'], inputs: { 'name'  => 'value' } ),
@@ -67,16 +66,18 @@ describe Arachni::RPC::Server::ActiveOptions do
             it 'resets HTTP options' do
                 opts = {
                     'http' => {
-                        'request_concurrency' => 1111
+                        'request_concurrency' => 7
                     }
                 }
                 @instance.options.set( opts )
 
-                expect(@instance.service.progress[:statistics][:http][:max_concurrency]).to eq 1111
+                expect(@instance.service.progress[:statistics][:http][:max_concurrency]).to eq 7
             end
 
             it 'removes out of scope sitemap entries' do
-                sleep 1 while @instance.service.sitemap.size < 10
+                Timeout.timeout( 30 ) do
+                    sleep 0.25 while @instance.service.sitemap.empty?
+                end
 
                 opts = {
                     'scope' => {
@@ -91,20 +92,20 @@ describe Arachni::RPC::Server::ActiveOptions do
             end
 
             it 'pushes new extend paths' do
+                extend_paths = [ '/my/path/1', '/my/path/2' ]
+                paths = extend_paths.map { |path| "#{@url}#{path}" }
                 opts = {
                     'scope' => {
-                        'extend_paths' => [
-                            '/my/path/1',
-                            '/my/path/2'
-                        ]
+                        'extend_paths' => extend_paths
                     }
                 }
                 @instance.options.set( opts )
 
-                sleep 1 while @instance.service.busy?
+                Timeout.timeout( 30 ) do
+                    sleep 0.25 until (paths - @instance.service.sitemap.keys).empty?
+                end
 
-                expect(@instance.service.sitemap).to include "#{@url}/my/path/1"
-                expect(@instance.service.sitemap).to include "#{@url}/my/path/2"
+                expect(@instance.service.sitemap).to include(*paths)
             end
         end
     end

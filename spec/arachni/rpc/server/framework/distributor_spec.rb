@@ -87,16 +87,26 @@ end
 
 describe Arachni::RPC::Server::Framework::Distributor do
 
-    def get_distributor
+    def get_distributor( live: false )
         distributor = Distributor.new( @token )
-        2.times {
-            instance = instance_spawn
-            distributor <<  {
-                url:   instance.url,
-                token: instance_token_for( instance.url )
-            }
-        }
+        2.times do |i|
+            if live
+                instance = instance_spawn( fork: true )
+                distributor << {
+                    url:   instance.url,
+                    token: instance_token_for( instance.url )
+                }
+            else
+                distributor << {
+                    url: "127.0.0.1:#{i}", token: "token-#{i}"
+                }
+            end
+        end
         distributor
+    end
+
+    def empty_dispatcher_spawn( options = {} )
+        dispatcher_spawn( options.merge( pool_size: 0, fork: true ) )
     end
 
     before( :all ) do
@@ -109,6 +119,8 @@ describe Arachni::RPC::Server::Framework::Distributor do
 
         @url = 'http://test.com/'
     end
+
+    after( :each ) { cleanup_owned_processes }
 
     describe '#calculate_workload_size' do
         it 'returns the amount of workload to gather for distribution' do
@@ -404,12 +416,13 @@ describe Arachni::RPC::Server::Framework::Distributor do
 
     describe '#map_slaves' do
         it 'asynchronously maps all slaves' do
+            distributor = get_distributor( live: true )
             q = Queue.new
 
             foreach = proc { |instance, iter| instance.service.alive? { |res| iter.return( res ) } }
             after = proc { |res| q << res }
 
-            @distributor.map_slaves( foreach, after )
+            distributor.map_slaves( foreach, after )
 
             raised = false
             begin
@@ -423,6 +436,7 @@ describe Arachni::RPC::Server::Framework::Distributor do
 
     describe '#each_slave' do
         it 'asynchronously iterates over all slaves' do
+            distributor = get_distributor( live: true )
             q = Queue.new
 
             foreach = proc do |instance, iter|
@@ -431,7 +445,7 @@ describe Arachni::RPC::Server::Framework::Distributor do
                     iter.next
                 end
             end
-            @distributor.each_slave( &foreach )
+            distributor.each_slave( &foreach )
 
             raised = false
             begin
@@ -444,6 +458,7 @@ describe Arachni::RPC::Server::Framework::Distributor do
 
         context 'when passed an "after" block' do
             it 'calls it after the iteration has completed' do
+                distributor = get_distributor( live: true )
                 q = Queue.new
 
                 foreach = proc do |instance, iter|
@@ -454,7 +469,7 @@ describe Arachni::RPC::Server::Framework::Distributor do
                 end
                 after = proc { q << :after }
 
-                @distributor.each_slave( foreach, after )
+                distributor.each_slave( foreach, after )
 
                 raised = false
                 begin
@@ -470,15 +485,16 @@ describe Arachni::RPC::Server::Framework::Distributor do
 
     describe '#slave_iterator' do
         it 'returns an async iterator for the slave instances' do
+            distributor = get_distributor( live: true )
             q = Queue.new
 
             foreach = proc do |instance, iter|
                 q << instance['url']
                 iter.next
             end
-            @distributor.slave_iterator.each( &foreach )
+            distributor.slave_iterator.each( &foreach )
 
-            urls = @distributor.slaves.map { |i| i['url'] }.sort
+            urls = distributor.slaves.map { |i| i['url'] }.sort
 
             raised = false
             begin
@@ -492,15 +508,16 @@ describe Arachni::RPC::Server::Framework::Distributor do
 
     describe '#iterator_for' do
         it 'returns an async iterator for the provided array' do
+            distributor = get_distributor( live: true )
             q = Queue.new
 
             foreach = proc do |instance, iter|
                 q << instance['url']
                 iter.next
             end
-            @distributor.iterator_for( @distributor.slaves ).each( &foreach )
+            distributor.iterator_for( distributor.slaves ).each( &foreach )
 
-            urls = @distributor.slaves.map { |i| i['url'] }.sort
+            urls = distributor.slaves.map { |i| i['url'] }.sort
 
             raised = false
             begin
@@ -515,42 +532,25 @@ describe Arachni::RPC::Server::Framework::Distributor do
     describe '#preferred_dispatchers' do
         it 'returns a sorted list of dispatchers for HPG use taking into account their pipe IDs and load balancing metrics' do
             dispatchers = []
+            d1 = empty_dispatcher_spawn( pipe_id: 'local' )
 
-
-            d1 = dispatcher_light_spawn
-
-            dispatchers << dispatcher_light_spawn(
-                pipe_id: '1',
-                neighbour: d1.url
+            dispatchers << empty_dispatcher_spawn(
+                pipe_id: '1', neighbour: d1.url
             ).url
-
-            dispatchers << dispatcher_light_spawn(
-                pipe_id:   '3',
-                neighbour: d1.url
+            dispatchers << empty_dispatcher_spawn(
+                pipe_id: '3', neighbour: d1.url
             ).url
-
-            dispatcher_light_spawn(
-                weight:  3,
-                pipe_id: '1',
-                neighbour: d1.url
+            empty_dispatcher_spawn(
+                weight: 3, pipe_id: '1', neighbour: d1.url
             )
-
-            dispatchers << dispatcher_light_spawn(
-                weight:    3,
-                pipe_id:   '2',
-                neighbour: d1.url
+            dispatchers << empty_dispatcher_spawn(
+                weight: 3, pipe_id: '2', neighbour: d1.url
             ).url
-
-            dispatcher_light_spawn(
-                weight:    2,
-                pipe_id:   '3',
-                neighbour: d1.url
+            empty_dispatcher_spawn(
+                weight: 2, pipe_id: '3', neighbour: d1.url
             )
-
-            dispatchers << dispatcher_light_spawn(
-                weight:    4,
-                pipe_id:   '4',
-                neighbour: d1.url
+            dispatchers << empty_dispatcher_spawn(
+                weight: 4, pipe_id: '4', neighbour: d1.url
             ).url
 
             @distributor.dispatcher_url = d1.url

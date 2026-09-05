@@ -75,7 +75,7 @@ describe Arachni::Data::Plugins do
             subject.dump( dump_directory )
 
             results_file = "#{dump_directory}/results/distributable"
-            expect(File.exists?( results_file )).to be_truthy
+            expect(File.exist?( results_file )).to be_truthy
             expect(subject.results).to eq({
                 distributable: Arachni::Support::SafeData.read( results_file )
             })

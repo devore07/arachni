@@ -17,7 +17,8 @@ describe name_from_filename do
             mongodb: {
                 Element::Form         => 2,
                 Element::Link         => 2,
-                Element::Cookie       => 4,
+                # The targeted cookie route produces one distinct mutation.
+                Element::Cookie       => 1,
                 Element::Header       => 1,
                 Element::LinkTemplate => 2,
                 Element::JSON         => 2,

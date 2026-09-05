@@ -14,7 +14,8 @@ describe name_from_filename do
         {
             Element::Form         => i,
             Element::Link         => i,
-            Element::Cookie       => i * 2,
+            # Cookie mutations intentionally omit raw-payload duplicates.
+            Element::Cookie       => i,
             Element::Header       => i,
             Element::LinkTemplate => i * 2,
             Element::JSON         => i,

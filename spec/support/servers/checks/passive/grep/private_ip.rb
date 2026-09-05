@@ -15,4 +15,5 @@ end
 
 get '/header' do
     headers 'Disclosure' => '192.168.1.121'
+    'Header'
 end

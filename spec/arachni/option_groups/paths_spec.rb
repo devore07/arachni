@@ -31,7 +31,7 @@ describe Arachni::OptionGroups::Paths do
 
         describe "##{method}" do
             it 'points to an existing directory' do
-                expect(File.exists?( subject.send method )).to be_truthy
+                expect(File.exist?( subject.send method )).to be_truthy
             end
         end
 
@@ -62,6 +62,8 @@ describe Arachni::OptionGroups::Paths do
     end
 
     describe '#logs' do
+        before { ENV.delete 'ARACHNI_FRAMEWORK_LOGDIR' }
+
         it 'returns the default location' do
             expect(subject.logs).to eq("#{subject.root}logs/")
         end
@@ -145,7 +147,7 @@ describe Arachni::OptionGroups::Paths do
         end
 
         it 'creates the given directories' do
-            dir = "#{Dir.tmpdir}/foo/stuff-#{Process.pid}"
+            dir = "#{Dir.tmpdir}/paths-#{Process.pid}/stuff"
             yaml = {
                 'framework' => {
                     'logs' => dir
@@ -156,7 +158,7 @@ describe Arachni::OptionGroups::Paths do
             IO.write( described_class.paths_config_file, yaml )
             described_class.clear_config_cache
 
-            @created_resources << dir
+            @created_resources << File.dirname(dir)
 
             expect(File.exist?( dir )).to be_falsey
             described_class.config

@@ -65,7 +65,7 @@ class Arachni::Plugins::VectorFeed < Arachni::Plugin::Base
 
                 next if !(element = hash_to_element( vector ))
 
-                pages[element.url] ||= Page.from_data( url: element.url )
+                pages[element.url] ||= Page.from_data( url: element.url, headers: [] )
                 pages[element.url].send(
                     "#{element.type}s=",
                     pages[element.url].send( "#{element.type}s" ) | [element]

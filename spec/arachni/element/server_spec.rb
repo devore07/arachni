@@ -22,13 +22,14 @@ describe Arachni::Element::Server do
         )
     end
 
-    before :each do
-        @framework ||= Arachni::Framework.new
-        @auditor = Auditor.new( nil, @framework )
-    end
-
-    after :each do
-        @framework.clean_up
+    around :each do |example|
+        @framework = Arachni::Framework.new
+        @framework.runtime.activate do
+            @auditor = Auditor.new( nil, @framework )
+            example.run
+        end
+    ensure
+        @framework.clean_up if @framework
         reset_options
     end
 

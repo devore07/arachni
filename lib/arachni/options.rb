@@ -410,7 +410,8 @@ class Options
     # @return   [Hash]
     #   `hash` in {#to_hash} format.
     def rpc_data_to_hash( hash )
-        self.class.allocate.reset.update( hash ).to_hash
+        normalized = self.class.allocate.reset.update( hash ).to_hash
+        normalized.slice( *hash.keys.map(&:to_sym) )
     end
 
     # @param    [Hash]  hash

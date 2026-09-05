@@ -3,7 +3,7 @@ require 'spec_helper'
 describe name_from_filename do
     include_examples 'check'
 
-    before :all do
+    before do
         options.session.check_url     = url
         options.session.check_pattern = /dear user/
     end

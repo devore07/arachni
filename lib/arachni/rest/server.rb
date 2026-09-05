@@ -85,6 +85,7 @@ class Server < Sinatra::Base
                 halt 413, safe_json( error: 'Request body is too large.' )
             end
 
+            request.body.rewind
             body = request.body.read( MAX_REQUEST_BYTES + 1 )
             if body.bytesize > MAX_REQUEST_BYTES
                 halt 413, safe_json( error: 'Request body is too large.' )

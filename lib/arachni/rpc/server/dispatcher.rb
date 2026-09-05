@@ -186,7 +186,7 @@ class Dispatcher
 
     # Returns proc info for a given pid
     #
-    # @param    [Fixnum]      pid
+    # @param    [Integer]     pid
     #
     # @return   [Hash]
     def job( pid )
@@ -371,7 +371,7 @@ class Dispatcher
         return hash if !struct
 
         struct.each_pair do |k, v|
-            v = v.to_s if v.is_a?( Bignum ) || v.is_a?( Fixnum )
+            v = v.to_s if v.is_a?( Integer )
             hash[k.to_s] = v
         end
 

@@ -262,7 +262,7 @@ describe Arachni::Data::Issues do
 
             subject.each do |issue|
                 issue_path = "#{dump_directory}/issue_#{issue.digest}"
-                expect(File.exists?( issue_path )).to be_truthy
+                expect(File.exist?( issue_path )).to be_truthy
 
                 loaded_issue = Arachni::Issue.from_rpc_data(
                     Arachni::Support::SafeData.read( issue_path )

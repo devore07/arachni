@@ -135,6 +135,7 @@ end
 
 get '/sleep' do
     sleep 2
+    'Slept'
 end
 
 get '/link' do

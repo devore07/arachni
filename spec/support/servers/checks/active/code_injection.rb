@@ -25,7 +25,7 @@ def exec( lang, str, prefix = nil, postfix = nil )
 end
 
 def variations
-    @@v ||= [ '', ';%s', "\";%s#", "';%s#" ]
+    $v ||= [ '', ';%s', "\";%s#", "';%s#" ]
 end
 
 def get_variations( lang, str )
@@ -86,7 +86,7 @@ REGEXP.keys.each do |language|
     end
 
     get "/#{language_str}/link-template/straight/input/*/stuff" do
-        val = URI.decode( params[:splat].first )
+        val = URI::DEFAULT_PARSER.unescape( params[:splat].first )
         default = 'default'
         return if val.start_with?( default )
 

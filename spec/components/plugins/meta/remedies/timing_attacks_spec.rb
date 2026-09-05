@@ -6,10 +6,10 @@ describe name_from_filename do
     before( :all ) do
         options.url = url
         options.audit.elements :forms
-
-        # this check uses the least amount of seeds, should save us some time
-        framework.checks.load :os_cmd_injection_timing
     end
+
+    # this check uses the least amount of seeds, should save us some time
+    before { framework.checks.load :os_cmd_injection_timing }
 
     context 'when issues have high response times' do
         it 'marks them as untrusted and adds remarks' do

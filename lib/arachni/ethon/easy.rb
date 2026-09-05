@@ -8,6 +8,18 @@
 
 module Ethon
 class Easy
+
+unless Curl.easy_options( nil ).include?( :request_target )
+    Ethon::Curls::Options.option :easy, :request_target, :string, 266
+end
+
+module Options
+    def request_target=( value )
+        Curl.set_option( :request_target, value, handle )
+        value
+    end
+end
+
 module Callbacks
     def debug_callback
         @debug_callback ||= proc do |handle, type, data, size, udata|

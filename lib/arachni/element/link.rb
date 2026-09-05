@@ -133,7 +133,7 @@ class Link < Base
 
         def decode( *args )
             DECODE_CACHE.fetch( args ) do
-                ::URI.decode( *args )
+                ::URI::DEFAULT_PARSER.unescape( *args )
             end
         end
     end

@@ -24,14 +24,21 @@ class Arachni::Checks::HttpPut < Arachni::Check::Base
         return if audited?( path )
         audited( path )
 
-        http.request( path, method: :put, body: self.class.body ) do |res|
+        http.request(
+            path,
+            method:          :put,
+            body:            self.class.body,
+            policy_mutation: true
+        ) do |res|
             next if res.code != 201
 
             http.get( path ) do |c_res|
                 check_and_log( c_res, res )
 
                 # Try to DELETE the PUT file.
-                http.request( path, method: :delete ){}
+                http.request(
+                    path, method: :delete, policy_mutation: true
+                ){}
             end
         end
     end

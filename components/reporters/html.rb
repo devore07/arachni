@@ -446,7 +446,7 @@ access unauthorized pages.
     private
 
     def compress( directory, archive )
-        Zip::File.open( archive, Zip::File::CREATE ) do |zipfile|
+        Zip::File.open( archive, create: true ) do |zipfile|
             Dir[File.join(directory, '**', '**')].each do |file|
                 zipfile.add( file.sub( directory, '' ), file )
             end

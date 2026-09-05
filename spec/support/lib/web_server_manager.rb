@@ -16,16 +16,11 @@ class WebServerManager
     def initialize
         @lib     = "#{support_path}/servers/"
         @servers = {}
-        @consumed_ports = Set.new
 
-        @address = Socket.gethostbyname( Socket.gethostname ).first
+        @address = '127.0.0.1'
 
         Dir.glob( File.join( @lib + '**', '*.rb' ) ) do |path|
-            {} while @consumed_ports.include?( (port = Arachni::Utilities.available_port) )
-            @consumed_ports << port
-
             @servers[normalize_name( File.basename( path, '.rb' ) )] = {
-                port: port,
                 path: path
             }
         end
@@ -33,8 +28,8 @@ class WebServerManager
 
     def spawn( name, port = nil )
         server_info        = data_for( name )
-        server_info[:port] = port if port
-        server_info[:pid]  = Arachni::Processes::Manager << Process.spawn(
+        server_info[:port] = port || Arachni::Utilities.available_port
+        server_info[:pid]  = Arachni::Processes::Manager.global_instance << Process.spawn(
             RbConfig.ruby, server_info[:path], '-p', server_info[:port].to_s,
             '-o', address_for( name )
         )
@@ -82,6 +77,8 @@ class WebServerManager
     alias :killall :stop_all
 
     def up?( name )
+        return false if !port_for( name )
+
         Typhoeus.get(
             url_for( name, false ),
             ssl_verifypeer: false,

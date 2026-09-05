@@ -1,6 +1,7 @@
 require 'sinatra/base'
 require 'webrick'
 require 'webrick/https'
+require 'rackup/handler/webrick'
 require 'openssl'
 
 options = {
@@ -63,7 +64,7 @@ class MixedResourceHTTPSServer < Sinatra::Base
 
 end
 
-server = ::Rack::Handler::WEBrick
+server = ::Rackup::Handler::WEBrick
 trap( :INT ) { server.shutdown }
 
-server.run( MixedResourceHTTPSServer, options )
+server.run( MixedResourceHTTPSServer, **options )

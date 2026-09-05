@@ -12,7 +12,7 @@ def random
     (0..100).map{ rand( 9999 ).to_s }.join
 end
 
-@@request_cnt ||= 0
+$request_cnt ||= 0
 
 get '/positive' do
     params.to_s.include?( 'script' ) ? rejected : normal_response
@@ -23,11 +23,11 @@ get '/negative' do
 end
 
 get '/inconclusive' do
-    @@request_cnt += 1
+    $request_cnt += 1
 
     if params.empty?
         normal_response
     else
-        @@request_cnt % 2 == 0 ? rejected : normal_response
+        $request_cnt % 2 == 0 ? rejected : normal_response
     end
 end

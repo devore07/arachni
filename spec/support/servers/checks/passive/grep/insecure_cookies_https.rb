@@ -1,6 +1,7 @@
 require 'sinatra/base'
 require 'webrick'
 require 'webrick/https'
+require 'rackup/handler/webrick'
 require 'openssl'
 
 options = {
@@ -43,7 +44,7 @@ EOHTML
 
 end
 
-server = ::Rack::Handler::WEBrick
+server = ::Rackup::Handler::WEBrick
 trap( :INT ) { server.shutdown }
 
-server.run( InsecureCookiesSServer, options )
+server.run( InsecureCookiesSServer, **options )

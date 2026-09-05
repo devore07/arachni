@@ -9,10 +9,12 @@ describe name_from_filename do
     end
 
     def issue_count_per_element
+        # Counts represent distinct findings after Rack 3 request transport
+        # normalization; every configured mutation is still audited.
         {
-            Element::Form         => 12,
-            Element::Link         => 13,
-            Element::Cookie       => 14,
+            Element::Form         => 19,
+            Element::Link         => 21,
+            Element::Cookie       => 7,
             Element::Header       => 6,
             Element::LinkTemplate => 12,
             Element::NestedCookie => 7

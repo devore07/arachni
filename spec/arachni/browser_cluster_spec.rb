@@ -13,7 +13,7 @@ describe Arachni::BrowserCluster do
     let(:custom_job) { Factory[:custom_job] }
 
     before :each do
-        Arachni::Options.reset
+        allow_test_server_targets Arachni::Options.reset
     end
     after( :each ) do
         @cluster.shutdown if @cluster
@@ -41,6 +41,11 @@ describe Arachni::BrowserCluster do
         end
 
         describe ':pool_size' do
+            before do
+                allow(Arachni::BrowserCluster::Worker).to receive(:new).
+                    and_return double( shutdown: true )
+            end
+
             it 'sets the amount of browsers to instantiate' do
                 @cluster = described_class.new( pool_size: 3 )
                 expect(@cluster.workers.size).to eq(3)
@@ -164,15 +169,20 @@ describe Arachni::BrowserCluster do
 
     describe '#javascript_token' do
         it 'returns the Javascript token used to namespace the custom JS environment' do
-            pages = []
             @cluster = described_class.new
+            initialized = nil
 
-            @cluster.queue( job ) do |result|
-                pages << result.page
+            @cluster.with_browser do |browser|
+                browser.load url
+                initialized = browser.javascript.run(
+                    "return window._#{@cluster.javascript_token}"
+                )
             end
             @cluster.wait
 
-            expect(pages.first.body).to include "window._#{@cluster.javascript_token}"
+            expect(@cluster.javascript_token).
+                to eq(Arachni::Browser::Javascript::TOKEN)
+            expect(initialized).to be true
         end
     end
 

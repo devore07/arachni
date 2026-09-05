@@ -21,6 +21,17 @@ describe Arachni::Browser::Javascript::TaintTracer do
         @browser.load "#{@url}#{path}", take_snapshot: false
     end
 
+    def response_line_for( line )
+        if @response_source_url != @browser.url
+            response = Typhoeus.get @browser.url
+            fail "Could not retrieve fixture source for #{@browser.url}." if
+                response.code != 200
+            @response_source_url = @browser.url
+            @response_source_lines = response.body.split "\n"
+        end
+        @response_source_lines[line]
+    end
+
     subject { @taint_tracer }
     let(:taint) { @browser.generate_token }
 
@@ -75,7 +86,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                     }
                 )
 
-                load "/data_trace/multiple-taints?taint1=#{taint1}&taint2=#{taint2}"
+                load "data_trace/multiple-taints?taint1=#{taint1}&taint2=#{taint2}"
 
                 sink = subject.data_flow_sinks[taint1]
 
@@ -91,7 +102,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                 ])
                 expect(entry.tainted_value).to eq(taint1)
                 expect(entry.taint).to eq(taint1)
-                expect(@browser.source.split("\n")[entry.trace[0].line-1]).to include 'process('
+                expect(response_line_for(entry.trace[0].line)).to include 'process('
 
                 entry = sink[1]
                 expect(entry.object).to eq('Window')
@@ -105,7 +116,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                 ])
                 expect(entry.tainted_value).to eq(taint1)
                 expect(entry.taint).to eq(taint1)
-                expect(@browser.source.split("\n")[entry.trace[0].line-1]).to include 'process('
+                expect(response_line_for(entry.trace[0].line)).to include 'process('
 
                 sink = subject.data_flow_sinks[taint2]
 
@@ -121,7 +132,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                 ])
                 expect(entry.tainted_value).to eq(taint2)
                 expect(entry.taint).to eq(taint2)
-                expect(@browser.source.split("\n")[entry.trace[0].line]).to include 'process('
+                expect(response_line_for(entry.trace[0].line)).to include 'process('
 
                 entry = sink[1]
                 expect(entry.object).to eq('Window')
@@ -135,7 +146,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                 ])
                 expect(entry.tainted_value).to eq(taint2)
                 expect(entry.taint).to eq(taint2)
-                expect(@browser.source.split("\n")[entry.trace[0].line]).to include 'process('
+                expect(response_line_for(entry.trace[0].line)).to include 'process('
             end
         end
 
@@ -168,7 +179,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                     ])
                     expect(entry.tainted_value).to eq(taint)
                     expect(entry.taint).to eq(taint)
-                    expect(@browser.source.split("\n")[entry.trace[0].line]).to include 'process('
+                    expect(response_line_for(entry.trace[0].line)).to include 'process('
                 end
             end
 
@@ -187,7 +198,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                             expect(entry.function.arguments).to eq([ taint ])
                             expect(entry.tainted_value).to eq(taint)
                             expect(entry.taint).to eq(taint)
-                            expect(@browser.source.split("\n")[entry.trace[0].line]).to include "#{function}("
+                            expect(response_line_for(entry.trace[0].line)).to include "#{function}("
                         end
                     end
                 end
@@ -210,7 +221,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                         expect(entry.taint).to eq(taint)
 
                         trace = entry.trace[0]
-                        expect(@browser.source.split("\n")[trace.line]).to include 'open('
+                        expect(response_line_for(trace.line)).to include 'open('
                         expect(trace.url).to eq(@browser.url)
                     end
                 end
@@ -229,7 +240,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                         expect(entry.taint).to eq(taint)
 
                         trace = entry.trace[0]
-                        expect(@browser.source.split("\n")[trace.line]).to include 'send('
+                        expect(response_line_for(trace.line)).to include 'send('
                         expect(trace.url).to eq(@browser.url)
                     end
                 end
@@ -248,7 +259,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                         expect(entry.taint).to eq(taint)
 
                         trace = entry.trace[0]
-                        expect(@browser.source.split("\n")[trace.line]).to include 'setRequestHeader('
+                        expect(response_line_for(trace.line)).to include 'setRequestHeader('
                         expect(trace.url).to eq(@browser.url)
                     end
                 end
@@ -269,7 +280,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                         expect(entry.taint).to eq(taint)
 
                         trace = entry.trace[0]
-                        expect(@browser.source.split("\n")[trace.line]).to include 'angular.element('
+                        expect(response_line_for(trace.line)).to include 'angular.element('
                         expect(trace.url).to eq(@browser.url)
                     end
                 end
@@ -488,7 +499,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                             expect(entry.taint).to eq(taint)
 
                             trace = entry.trace[0]
-                            expect(@browser.source.split("\n")[trace.line - 1]).to include 'html('
+                            expect(response_line_for(trace.line)).to include 'html('
                             expect(trace.url).to eq(@browser.url)
                         end
                     end
@@ -507,7 +518,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                             expect(entry.taint).to eq(taint)
 
                             trace = entry.trace[0]
-                            expect(@browser.source.split("\n")[trace.line - 1]).to include 'text('
+                            expect(response_line_for(trace.line)).to include 'text('
                             expect(trace.url).to eq(@browser.url)
                         end
                     end
@@ -526,7 +537,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                             expect(entry.taint).to eq(taint)
 
                             trace = entry.trace[0]
-                            expect(@browser.source.split("\n")[trace.line]).to include 'append('
+                            expect(response_line_for(trace.line)).to include 'append('
                             expect(trace.url).to eq(@browser.url)
                         end
                     end
@@ -545,7 +556,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                             expect(entry.taint).to eq(taint)
 
                             trace = entry.trace[0]
-                            expect(@browser.source.split("\n")[trace.line]).to include 'prepend('
+                            expect(response_line_for(trace.line)).to include 'prepend('
                             expect(trace.url).to eq(@browser.url)
                         end
                     end
@@ -564,7 +575,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                             expect(entry.taint).to eq(taint)
 
                             trace = entry.trace[0]
-                            expect(@browser.source.split("\n")[trace.line]).to include 'prop('
+                            expect(response_line_for(trace.line)).to include 'prop('
                             expect(trace.url).to eq(@browser.url)
                         end
                     end
@@ -583,7 +594,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                             expect(entry.taint).to eq(taint)
 
                             trace = entry.trace[0]
-                            expect(@browser.source.split("\n")[trace.line - 1]).to include 'replaceWith('
+                            expect(response_line_for(trace.line)).to include 'replaceWith('
                             expect(trace.url).to eq(@browser.url)
                         end
                     end
@@ -602,7 +613,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                             expect(entry.taint).to eq(taint)
 
                             trace = entry.trace[0]
-                            expect(@browser.source.split("\n")[trace.line]).to include 'val('
+                            expect(response_line_for(trace.line)).to include 'val('
                             expect(trace.url).to eq(@browser.url)
                         end
                     end
@@ -624,7 +635,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                         expect(entry.taint).to eq(taint)
 
                         trace = entry.trace[0]
-                        expect(@browser.source.split("\n")[trace.line]).to include 'cookie('
+                        expect(response_line_for(trace.line)).to include 'cookie('
                         expect(trace.url).to eq(@browser.url)
                     end
                 end
@@ -650,7 +661,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                         expect(entry.taint).to eq(taint)
 
                         trace = entry.trace[0]
-                        expect(@browser.source.split("\n")[trace.line]).to include 'ajax('
+                        expect(response_line_for(trace.line)).to include 'ajax('
                         expect(trace.url).to eq(@browser.url)
                     end
                 end
@@ -672,7 +683,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                         expect(entry.taint).to eq(taint)
 
                         trace = entry.trace[0]
-                        expect(@browser.source.split("\n")[trace.line]).to include 'get('
+                        expect(response_line_for(trace.line)).to include 'get('
                         expect(trace.url).to eq(@browser.url)
                     end
                 end
@@ -691,7 +702,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                         expect(entry.taint).to eq(taint)
 
                         trace = entry.trace[0]
-                        expect(@browser.source.split("\n")[trace.line]).to include 'post('
+                        expect(response_line_for(trace.line)).to include 'post('
                         expect(trace.url).to eq(@browser.url)
                     end
                 end
@@ -710,7 +721,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                         expect(entry.taint).to eq(taint)
 
                         trace = entry.trace[0]
-                        expect(@browser.source.split("\n")[trace.line]).to include 'load('
+                        expect(response_line_for(trace.line)).to include 'load('
                         expect(trace.url).to eq(@browser.url)
                     end
                 end
@@ -729,7 +740,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                         expect(entry.taint).to eq(taint)
 
                         trace = entry.trace[0]
-                        expect(@browser.source.split("\n")[trace.line - 1]).to include 'html('
+                        expect(response_line_for(trace.line)).to include 'html('
                         expect(trace.url).to eq(@browser.url)
                     end
                 end
@@ -748,7 +759,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                         expect(entry.taint).to eq(taint)
 
                         trace = entry.trace[0]
-                        expect(@browser.source.split("\n")[trace.line - 1]).to include 'text('
+                        expect(response_line_for(trace.line)).to include 'text('
                         expect(trace.url).to eq(@browser.url)
                     end
                 end
@@ -767,7 +778,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                         expect(entry.taint).to eq(taint)
 
                         trace = entry.trace[0]
-                        expect(@browser.source.split("\n")[trace.line]).to include 'append('
+                        expect(response_line_for(trace.line)).to include 'append('
                         expect(trace.url).to eq(@browser.url)
                     end
                 end
@@ -786,7 +797,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                         expect(entry.taint).to eq(taint)
 
                         trace = entry.trace[0]
-                        expect(@browser.source.split("\n")[trace.line]).to include 'prepend('
+                        expect(response_line_for(trace.line)).to include 'prepend('
                         expect(trace.url).to eq(@browser.url)
                     end
                 end
@@ -805,7 +816,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                         expect(entry.taint).to eq(taint)
 
                         trace = entry.trace[0]
-                        expect(@browser.source.split("\n")[trace.line]).to include 'before('
+                        expect(response_line_for(trace.line)).to include 'before('
                         expect(trace.url).to eq(@browser.url)
                     end
                 end
@@ -824,7 +835,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                         expect(entry.taint).to eq(taint)
 
                         trace = entry.trace[0]
-                        expect(@browser.source.split("\n")[trace.line]).to include 'prop('
+                        expect(response_line_for(trace.line)).to include 'prop('
                         expect(trace.url).to eq(@browser.url)
                     end
                 end
@@ -843,7 +854,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                         expect(entry.taint).to eq(taint)
 
                         trace = entry.trace[0]
-                        expect(@browser.source.split("\n")[trace.line - 1]).to include 'replaceWith('
+                        expect(response_line_for(trace.line)).to include 'replaceWith('
                         expect(trace.url).to eq(@browser.url)
                     end
                 end
@@ -862,7 +873,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                         expect(entry.taint).to eq(taint)
 
                         trace = entry.trace[0]
-                        expect(@browser.source.split("\n")[trace.line]).to include 'val('
+                        expect(response_line_for(trace.line)).to include 'val('
                         expect(trace.url).to eq(@browser.url)
                     end
                 end
@@ -886,7 +897,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                         expect(entry.taint).to eq(taint)
 
                         trace = entry.trace[0]
-                        expect(@browser.source.split("\n")[trace.line]).to include 'replace('
+                        expect(response_line_for(trace.line)).to include 'replace('
                         expect(trace.url).to eq(@browser.url)
                     end
                 end
@@ -906,7 +917,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                         expect(entry.taint).to eq(taint)
 
                         trace = entry.trace[0]
-                        expect(@browser.source.split("\n")[trace.line]).to include 'concat('
+                        expect(response_line_for(trace.line)).to include 'concat('
                         expect(trace.url).to eq(@browser.url)
                     end
                 end
@@ -926,7 +937,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                         expect(entry.taint).to eq(taint)
 
                         trace = entry.trace[0]
-                        expect(@browser.source.split("\n")[trace.line]).to include 'indexOf('
+                        expect(response_line_for(trace.line)).to include 'indexOf('
                         expect(trace.url).to eq(@browser.url)
                     end
                 end
@@ -946,7 +957,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                         expect(entry.taint).to eq(taint)
 
                         trace = entry.trace[0]
-                        expect(@browser.source.split("\n")[trace.line]).to include 'lastIndexOf('
+                        expect(response_line_for(trace.line)).to include 'lastIndexOf('
                         expect(trace.url).to eq(@browser.url)
                     end
                 end
@@ -970,7 +981,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                         expect(entry.taint).to eq(taint)
 
                         trace = entry.trace[0]
-                        expect(@browser.source.split("\n")[trace.line]).to include 'insertAdjacentHTML('
+                        expect(response_line_for(trace.line)).to include 'insertAdjacentHTML('
                         expect(trace.url).to eq(@browser.url)
                     end
                 end
@@ -994,7 +1005,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                         expect(entry.taint).to eq(taint)
 
                         trace = entry.trace[0]
-                        expect(@browser.source.split("\n")[trace.line]).to include 'setAttribute('
+                        expect(response_line_for(trace.line)).to include 'setAttribute('
                         expect(trace.url).to eq(@browser.url)
                     end
                 end
@@ -1016,7 +1027,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                         expect(entry.taint).to eq(taint)
 
                         trace = entry.trace[0]
-                        expect(@browser.source.split("\n")[trace.line]).to include 'document.createTextNode('
+                        expect(response_line_for(trace.line)).to include 'document.createTextNode('
                         expect(trace.url).to eq(@browser.url)
                     end
                 end
@@ -1038,7 +1049,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                         expect(entry.taint).to eq(taint)
 
                         trace = entry.trace[0]
-                        expect(@browser.source.split("\n")[trace.line]).to include 'insertData('
+                        expect(response_line_for(trace.line)).to include 'insertData('
                         expect(trace.url).to eq(@browser.url)
                     end
                 end
@@ -1058,7 +1069,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                         expect(entry.taint).to eq(taint)
 
                         trace = entry.trace[0]
-                        expect(@browser.source.split("\n")[trace.line]).to include 'appendData('
+                        expect(response_line_for(trace.line)).to include 'appendData('
                         expect(trace.url).to eq(@browser.url)
                     end
                 end
@@ -1078,7 +1089,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                         expect(entry.taint).to eq(taint)
 
                         trace = entry.trace[0]
-                        expect(@browser.source.split("\n")[trace.line]).to include 'replaceData('
+                        expect(response_line_for(trace.line)).to include 'replaceData('
                         expect(trace.url).to eq(@browser.url)
                     end
                 end
@@ -1104,7 +1115,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                         expect(entry.taint).to eq(taint)
 
                         trace = entry.trace[0]
-                        expect(@browser.source.split("\n")[trace.line]).to include 'document.write('
+                        expect(response_line_for(trace.line)).to include 'document.write('
                         expect(trace.url).to eq(@browser.url)
                     end
                 end
@@ -1128,7 +1139,7 @@ describe Arachni::Browser::Javascript::TaintTracer do
                         expect(entry.taint).to eq(taint)
 
                         trace = entry.trace[0]
-                        expect(@browser.source.split("\n")[trace.line]).to include 'document.writeln('
+                        expect(response_line_for(trace.line)).to include 'document.writeln('
                         expect(trace.url).to eq(@browser.url)
                     end
                 end
@@ -1206,12 +1217,12 @@ describe Arachni::Browser::Javascript::TaintTracer do
 
             expect(first_entry.trace[0].function.name).to eq('onClick')
             expect(first_entry.trace[0].function.source).to start_with 'function onClick'
-            expect(@browser.source.split("\n")[first_entry.trace[0].line]).to include 'log_data_flow_sink'
+            expect(response_line_for(first_entry.trace[0].line)).to include 'log_data_flow_sink'
             expect(first_entry.trace[0].function.arguments).to eq(%w(some-arg arguments-arg here-arg))
 
             expect(first_entry.trace[1].function.name).to eq('onsubmit')
             expect(first_entry.trace[1].function.source).to start_with 'function onsubmit'
-            expect(@browser.source.split("\n")[first_entry.trace[1].line]).to include 'onsubmit'
+            expect(response_line_for(first_entry.trace[1].line)).to include 'onsubmit'
             expect(first_entry.trace[1].function.arguments.size).to eq(1)
 
             event = first_entry.trace[1].function.arguments.first
@@ -1243,12 +1254,12 @@ describe Arachni::Browser::Javascript::TaintTracer do
 
             expect(first_entry.trace[0].function.name).to eq('onClick')
             expect(first_entry.trace[0].function.source).to start_with 'function onClick'
-            expect(@browser.source.split("\n")[first_entry.trace[0].line]).to include 'log_execution_flow_sink(1)'
+            expect(response_line_for(first_entry.trace[0].line)).to include 'log_execution_flow_sink(1)'
             expect(first_entry.trace[0].function.arguments).to eq(%w(some-arg arguments-arg here-arg))
 
             expect(first_entry.trace[1].function.name).to eq('onsubmit')
             expect(first_entry.trace[1].function.source).to start_with 'function onsubmit'
-            expect(@browser.source.split("\n")[first_entry.trace[1].line]).to include 'onsubmit'
+            expect(response_line_for(first_entry.trace[1].line)).to include 'onsubmit'
             expect(first_entry.trace[1].function.arguments.size).to eq(1)
 
             event = first_entry.trace[1].function.arguments.first
@@ -1280,12 +1291,12 @@ describe Arachni::Browser::Javascript::TaintTracer do
 
             expect(first_entry.trace[0].function.name).to  eq('onClick')
             expect(first_entry.trace[0].function.source).to start_with 'function onClick'
-            expect(@browser.source.split("\n")[first_entry.trace[0].line]).to include 'log_execution_flow_sink(1)'
+            expect(response_line_for(first_entry.trace[0].line)).to include 'log_execution_flow_sink(1)'
             expect(first_entry.trace[0].function.arguments).to eq(%w(some-arg arguments-arg here-arg))
 
             expect(first_entry.trace[1].function.name).to eq('onsubmit')
             expect(first_entry.trace[1].function.source).to start_with 'function onsubmit'
-            expect(@browser.source.split("\n")[first_entry.trace[1].line]).to include 'onsubmit'
+            expect(response_line_for(first_entry.trace[1].line)).to include 'onsubmit'
             expect(first_entry.trace[1].function.arguments.size).to eq(1)
 
             event = first_entry.trace[1].function.arguments.first
@@ -1329,12 +1340,12 @@ describe Arachni::Browser::Javascript::TaintTracer do
 
             expect(first_entry.trace[0].function.name).to  eq('onClick')
             expect(first_entry.trace[0].function.source).to start_with 'function onClick'
-            expect(@browser.source.split("\n")[first_entry.trace[0].line]).to include 'log_data_flow_sink'
+            expect(response_line_for(first_entry.trace[0].line)).to include 'log_data_flow_sink'
             expect(first_entry.trace[0].function.arguments).to eq(%w(some-arg arguments-arg here-arg))
 
             expect(first_entry.trace[1].function.name).to eq('onsubmit')
             expect(first_entry.trace[1].function.source).to start_with 'function onsubmit'
-            expect(@browser.source.split("\n")[first_entry.trace[1].line]).to include 'onsubmit'
+            expect(response_line_for(first_entry.trace[1].line)).to include 'onsubmit'
             expect(first_entry.trace[1].function.arguments.size).to eq(1)
 
             event = first_entry.trace[1].function.arguments.first
@@ -1403,12 +1414,12 @@ describe Arachni::Browser::Javascript::TaintTracer do
 
                 expect(first_entry.trace[0].function.name).to eq('onClick')
                 expect(first_entry.trace[0].function.source).to start_with 'function onClick'
-                expect(@browser.source.split("\n")[first_entry.trace[0].line]).to include 'debug(1)'
+                expect(response_line_for(first_entry.trace[0].line)).to include 'debug(1)'
                 expect(first_entry.trace[0].function.arguments).to eq(%w(some-arg arguments-arg here-arg))
 
                 expect(first_entry.trace[1].function.name).to eq('onsubmit')
                 expect(first_entry.trace[1].function.source).to start_with 'function onsubmit'
-                expect(@browser.source.split("\n")[first_entry.trace[1].line]).to include 'onClick('
+                expect(response_line_for(first_entry.trace[1].line)).to include 'onClick('
                 expect(first_entry.trace[1].function.arguments.size).to eq(1)
 
                 event = first_entry.trace[1].function.arguments.first

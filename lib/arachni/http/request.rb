@@ -430,12 +430,14 @@ class Request < Message
         # Weird I know, for some reason 0 gets ignored.
         max_size = 1   if max_size == 0
         max_size = nil if max_size && max_size < 0
+        policy_budget = nil
         if policy
-            policy_max_size = [
-                policy.remaining( :response_bytes ),
-                policy.remaining( :decompressed_bytes )
-            ].min
+            policy_budget, policy_max_size = {
+                response_bytes:     policy.remaining( :response_bytes ),
+                decompressed_bytes: policy.remaining( :decompressed_bytes )
+            }.min_by { |_budget, size| size }
             max_size = [max_size, policy_max_size].compact.min
+            policy_budget = nil if max_size != policy_max_size
         end
 
         ep = self.class.encode_hash( self.effective_parameters, @raw_parameters )
@@ -493,6 +495,13 @@ class Request < Message
             # encoding.
             escape:          false
         }
+
+        if @raw_parameters.any? && ep.any?
+            path = parsed_url.path.to_s
+            path = '/' if path.empty?
+            options[:request_target] = "#{path}?#{Ethon::Easy::Params.new( nil, ep )}"
+            options[:params] = {}
+        end
 
         options[:resolve] = resolution_list if resolution_list
         options[:timeout_ms] = timeout if timeout
@@ -696,7 +705,11 @@ class Request < Message
                 end
 
                 set_response_data typhoeus_response
-                account_response_body_bytes
+                limit_exceeded = self.response.return_code == :filesize_exceeded
+                self.response.body = '' if limit_exceeded
+                account_response_body_bytes(
+                    limit_exceeded ? policy_budget : nil
+                )
 
                 if @redirect_target
                     begin
@@ -1042,8 +1055,17 @@ class Request < Message
         end
     end
 
-    def account_response_body_bytes
-        return if !policy || @response_body_bytes.to_i <= 0
+    def account_response_body_bytes( exhausted_budget = nil )
+        return if !policy
+
+        if exhausted_budget
+            policy.exhaust!(
+                exhausted_budget, url: url, source: policy_source || :http
+            )
+            return
+        end
+
+        return if @response_body_bytes.to_i <= 0
 
         policy.consume!(
             :response_bytes, @response_body_bytes,

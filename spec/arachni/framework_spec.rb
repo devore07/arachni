@@ -82,7 +82,8 @@ describe Arachni::Framework do
         end
 
         it 'handles heavy load' do
-            @options.paths.checks = fixtures_path + '/signature_check/'
+            Arachni::Options.paths.checks = fixtures_path + '/signature_check/'
+            Arachni::Options.browser_cluster.pool_size = 0
 
             Arachni::Framework.new do |f|
                 f.options.url = web_server_url_for :framework_multi

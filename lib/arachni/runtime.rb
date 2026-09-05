@@ -67,6 +67,11 @@ class Runtime
         @processes ||= activate { Processes::Manager.send :new, self }
     end
 
+    def instances
+        require_relative 'processes/instances' if !defined?( Processes::Instances )
+        @instances ||= activate { Processes::Instances.send :new }
+    end
+
     def record_browser_event( event )
         @browser_events_mutex.synchronize do
             @browser_events << event
@@ -111,6 +116,7 @@ class Runtime
             self.browser_cluster = nil
         end
 
+        exception_jail( false ) { @instances.stop_all } if @instances
         exception_jail( false ) { @processes.stop_all } if @processes
         data.framework.page_queue.clear
         data.framework.url_queue.clear

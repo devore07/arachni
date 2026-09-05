@@ -22,18 +22,16 @@ def exec( lang, str, prefix = nil, postfix = nil )
     r << REGEXP[lang]
     r << Regexp.escape( postfix ) if postfix
 
-    time, divider = str.scan( Regexp.new( r ) ).flatten.first
+    time = str.scan( Regexp.new( r ) ).flatten.first
     return if !time
 
-    #divider = 1 if ! divider
-    #sleep_tm = Integer( time ) / Integer( divider )
-    sleep_tm = Integer( time ) / 1000
+    sleep_tm = Integer( time ) / 1000.0
 
     sleep( sleep_tm ) if time
 end
 
 def variations
-    @@v ||= [' ', ' && ', ';' ]
+    $v ||= [' ', ' && ', ';' ]
 end
 
 def get_variations( lang, str )
@@ -95,7 +93,7 @@ REGEXP.keys.each do |language|
     end
 
     get "/#{language_str}/link-template/straight/input/*/stuff" do
-        val = URI.decode( params[:splat].first )
+        val = URI::DEFAULT_PARSER.unescape( params[:splat].first )
         default = 'default'
         return if val.start_with?( default )
 
@@ -103,7 +101,7 @@ REGEXP.keys.each do |language|
     end
 
     get "/#{language_str}/link-template/append/input/*/stuff" do
-        val = URI.decode( params[:splat].first )
+        val = URI::DEFAULT_PARSER.unescape( params[:splat].first )
         default = 'default'
         return if !val.start_with?( default )
 

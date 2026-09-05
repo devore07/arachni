@@ -53,9 +53,8 @@ class Dynamic404Handler
         if checked?( url )
             result = matches_preliminary_signatures?( url, response.body )
 
-            # If we've got a positive result that's all we need to know, return
-            # it immediately.
-            if result
+            # Separator-sensitive routes still need both sides tested.
+            if result && !needs_separator_analysis?( url )
                 print_debug "[cached]: #{block} #{url} #{result}"
                 return block.call( result )
             end
@@ -255,7 +254,8 @@ class Dynamic404Handler
                         # Both attempts yielded in the same result, the webapp
                         # was stable during the process and the signature can be
                         # considered accurate.
-                        if control_data[:rdiff].similar? signature_data[:rdiff]
+                        if !control_data[:rdiff].empty? &&
+                            control_data[:rdiff].similar?( signature_data[:rdiff] )
                             block.call response, :done
 
                         # Coo-coo for cocoa puffs, can't work with it.
@@ -277,7 +277,7 @@ class Dynamic404Handler
         result = matches_preliminary_signatures?( url, body )
         print_debug "[checked]: #{block} #{url} #{result}"
 
-        if result
+        if result && !needs_separator_analysis?( url )
             print_debug "[notify]: #{block} #{url} #{result}"
             checked( url )
             block.call( result )
@@ -332,8 +332,12 @@ class Dynamic404Handler
             !resource_name.empty? ||
             uri.resource_extension ||
             uri.resource_name.to_s.include?( '~' ) ||
-            uri.resource_name.to_s.include?( '-' )
+            needs_separator_analysis?( url )
         )
+    end
+
+    def needs_separator_analysis?( url )
+        uri_parse( url ).resource_name.to_s.include?( '-' )
     end
 
     # If this is neither a regular 404 nor a 202 the server probably freaked out
@@ -469,24 +473,29 @@ class Dynamic404Handler
             rn = uri.resource_name
 
             probes << proc {
-                up_to_path.sub( rn, rn.gsub( '-', "#{random_string}-" ) )
-            }
-
-            probes << proc {
-                up_to_path.sub( rn, rn.gsub( '-', "-#{random_string}" ) )
+                replace_resource_name(
+                    uri,
+                    rn.gsub( '-', "#{random_string}-#{random_string}" )
+                )
             }
         end
 
         if uri.resource_name.include?( '~' )
             probes << proc {
-                up_to_path.sub(
-                    uri.resource_name,
-                    resource_name.gsub( '~', '~~' )
+                replace_resource_name(
+                    uri,
+                    uri.resource_name.gsub( '~', '~~' )
                 )
             }
         end
 
         probes
+    end
+
+    def replace_resource_name( uri, replacement )
+        probe = uri.dup
+        probe.path = probe.path.delete_suffix( uri.resource_name.to_s ) + replacement
+        probe.to_s
     end
 
     def request( url, &block )

@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-readonly IMAGE="${ARACHNI_WORKER_IMAGE:-arachni-worker:a1}"
+readonly IMAGE="${ARACHNI_WORKER_IMAGE:-arachni-worker:a7}"
+readonly CORE_IMAGE="${ARACHNI_CORE_IMAGE:-arachni-worker:a7-core}"
 readonly WORKER_USER="10001:10001"
 readonly RUNTIME_SECONDS=90
-readonly MEMORY_BYTES=536870912
-readonly PIDS_LIMIT=128
+readonly MEMORY_BYTES=1073741824
+readonly PIDS_LIMIT=256
 readonly CPU_NANOS=1000000000
 readonly TMPFS_OPTIONS="rw,noexec,nosuid,nodev,size=67108864,mode=1777"
+readonly PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+readonly SECCOMP_PROFILE="$PROJECT_ROOT/config/seccomp/chrome.json"
+readonly SECCOMP_SHA256="6ef92f1bea12d2d5743a2203ec1e9cacb04d94201e10dc36bad1e48736815f28"
 
 cleanup_container() {
     local name="$1"
@@ -20,8 +24,10 @@ container_exists() {
 
 docker_args() {
     local runtime="${1:-$RUNTIME_SECONDS}"
+    local browser_profile="${2:-0}"
 
     printf '%s\0' \
+        --platform linux/amd64 \
         --init \
         --network none \
         --hostname arachni-worker \
@@ -30,25 +36,30 @@ docker_args() {
         --cap-drop ALL \
         --security-opt no-new-privileges=true \
         --cpus 1 \
-        --memory 512m \
-        --memory-swap 512m \
+        --memory 1g \
+        --memory-swap 1g \
         --pids-limit "$PIDS_LIMIT" \
         --tmpfs "/tmp:$TMPFS_OPTIONS" \
         --user "$WORKER_USER" \
         --stop-timeout 5 \
         --env "ARACHNI_RUNTIME_SECONDS=$runtime"
+
+    if [[ "$browser_profile" == 1 ]]; then
+        printf '%s\0' --security-opt "seccomp=$SECCOMP_PROFILE"
+    fi
 }
 
 run_worker() {
     local action="$1"
     local runtime="${2:-$RUNTIME_SECONDS}"
     local cleanup_evidence="${3:-1}"
-    local name="arachni-a1-${action//[^a-zA-Z0-9_.-]/-}-$$"
+    local browser_profile="${4:-0}"
+    local name="arachni-a7-${action//[^a-zA-Z0-9_.-]/-}-$$"
     local -a args=()
 
     while IFS= read -r -d '' arg; do
         args+=("$arg")
-    done < <(docker_args "$runtime")
+    done < <(docker_args "$runtime" "$browser_profile")
 
     docker run --rm --name "$name" "${args[@]}" \
         --env "ARACHNI_CLEANUP_EVIDENCE=$cleanup_evidence" "$IMAGE" "$action"
@@ -77,6 +88,13 @@ assert_equal() {
     fi
 }
 
+verify_seccomp_profile() {
+    local actual_sha
+
+    actual_sha="$(shasum -a 256 "$SECCOMP_PROFILE" | awk '{ print $1 }')"
+    assert_equal "$actual_sha" "$SECCOMP_SHA256" "browser seccomp profile"
+}
+
 assert_removed() {
     local name="$1"
 
@@ -87,7 +105,7 @@ assert_removed() {
 }
 
 smoke() {
-    local inspect_name="arachni-a1-inspect-$$"
+    local inspect_name="arachni-a7-inspect-$$"
     local cancel_log output rc
     local -a args=()
 
@@ -144,7 +162,8 @@ smoke() {
 
     run_worker help
     run_worker version
-    run_worker fixture
+    verify_seccomp_profile
+    run_worker fixture "$RUNTIME_SECONDS" 1 1
 
     set +e
     output="$(run_worker failure-probe 10 2>&1)"
@@ -247,7 +266,8 @@ action_main() {
         check)
             bundle exec ruby -e '
                 files = Dir["{lib,components,ui,spec}/**/*.rb"] +
-                    Dir["bin/*"] + %w[Rakefile arachni.gemspec script/ci-evidence]
+                    Dir["bin/*"] +
+                    %w[Rakefile arachni.gemspec script/ci-evidence script/extract-reviewed-zip]
                 files.each { |file| RubyVM::InstructionSequence.compile_file(file) }
                 puts "ruby-syntax:ok files=#{files.size}"
             '
@@ -259,11 +279,15 @@ action_main() {
                 puts "ci-manifest-syntax:ok"
             '
             bundle exec rspec spec/arachni/option_groups/scope_spec.rb
+            bundle exec ruby script/extract-reviewed-zip --self-test
             ;;
         dependencies)
             bundle check
             ruby --version
             bundle --version
+            [[ "$(ruby -e 'print RUBY_VERSION')" == 3.4.10 ]]
+            [[ "$(bundle exec ruby -rbundler -e 'print Bundler::VERSION')" == 4.0.17 ]]
+            [[ "$(cat /etc/debian_version)" == 13.6 ]]
             sha256sum Gemfile.lock
             bundle exec ruby -rbundler -rdigest -e '
                 specs = Bundler.load.specs.map {
@@ -273,14 +297,84 @@ action_main() {
                 puts "dependency-graph-sha256=#{Digest::SHA256.hexdigest(specs.join("\n"))}"
             '
             ldd --version 2>&1 | sed -n '1p'
-            dpkg-query -W libc6 libcurl4 libssl1.1 zlib1g
-            bundle exec ruby -ropenssl -rnokogiri -e '
+            dpkg-query -W ca-certificates libc6 libcurl4t64 zlib1g
+            ! command -v gcc >/dev/null
+            ! dpkg-query -W libssl-dev >/dev/null 2>&1
+            test -s evidence/installed/builder-packages.tsv
+            test -s evidence/installed/runtime-packages.tsv
+            test -s evidence/installed/gem-licenses.tsv
+            grep -Eq '^libssl-dev:amd64[[:space:]]+3\.5\.6-1~deb13u2$' \
+                evidence/installed/builder-packages.tsv
+            bundle exec ruby -ropenssl -rnokogiri -rpuma -rpuma/minissl -e '
+                raise "Puma TLS unavailable" unless Puma::HAS_SSL
+                Puma::MiniSSL::Context.new
                 puts "openssl-ruby=#{OpenSSL::VERSION}"
                 puts "openssl-library=#{OpenSSL::OPENSSL_VERSION}"
+                puts "puma-tls=#{Puma::MiniSSL::OPENSSL_VERSION}"
                 puts "nokogiri=#{Nokogiri::VERSION}"
                 puts "libxml2=#{Nokogiri::VERSION_INFO["libxml"]["loaded"]}"
                 puts "libxslt=#{Nokogiri::VERSION_INFO["libxslt"]["loaded"]}"
             '
+            ;;
+        browser-check)
+            bundle exec ruby -Ilib -r./lib/arachni -e '
+                compatibility = Arachni::Browser.compatibility
+                raise "wrong browser" unless
+                    compatibility[:browser_version].include?( "151.0.7922.47" )
+                raise "wrong driver" unless
+                    compatibility[:driver_version].include?( "151.0.7922.47" )
+                puts "browser-compatibility:ok #{compatibility}"
+            '
+            google-chrome \
+                --headless \
+                --disable-gpu \
+                --no-first-run \
+                --no-default-browser-check \
+                --dump-dom 'data:text/html,<p>arachni-browser-sandbox-ok</p>' \
+                | grep -F '<p>arachni-browser-sandbox-ok</p>'
+            bundle exec rspec spec/arachni/browser_spec.rb:2265 --fail-fast
+            echo 'browser-runtime:ok'
+            ;;
+        suite)
+            while IFS= read -r spec; do
+                if [[ "$spec" == spec/arachni/framework/parts/state_spec.rb ]]; then
+                    line_pattern='^[[:space:]]+(it|specify|example) '
+                elif [[ "$spec" == spec/arachni/browser_spec.rb ||
+                        "$spec" == spec/arachni/framework/parts/audit_spec.rb ]]; then
+                    line_pattern='^    (describe|context|it|specify|example) '
+                elif [[ "$spec" == spec/components/checks/active/*_spec.rb ]]; then
+                    bundle exec rspec "$spec" --dry-run --format json \
+                        --out "$scan_dir/suite-examples.json" >/dev/null
+                    while IFS= read -r id; do
+                        echo "suite-file:$id"
+                        bundle exec rspec "$id" --fail-fast
+                    done < <(
+                        bundle exec ruby -rjson -e '
+                            JSON.parse(File.read(ARGV.fetch(0))).
+                                fetch("examples").each {
+                                    |example| puts example.fetch("id")
+                                }
+                        ' "$scan_dir/suite-examples.json"
+                    )
+                    continue
+                else
+                    echo "suite-file:$spec"
+                    bundle exec rspec "$spec" --fail-fast
+                    continue
+                fi
+
+                # Isolate retained browser state within the 1 GiB worker cap.
+                while IFS= read -r line; do
+                    echo "suite-file:$spec:$line"
+                    bundle exec rspec "$spec:$line" --fail-fast
+                done < <(
+                    awk -v pattern="$line_pattern" '$0 ~ pattern { print NR }' "$spec"
+                )
+            done < <(
+                find spec/arachni spec/components -type f -name '*_spec.rb' -print |
+                    LC_ALL=C sort
+            )
+            echo 'suite:ok'
             ;;
         unsafe-check)
             bundle exec rspec \
@@ -578,6 +672,8 @@ Usage: ./script/worker COMMAND
 
 Commands:
   build    Build the pinned worker image.
+  core-build
+           Build the supported Ruby/core image for the current architecture.
   clean-build
            Build the pinned worker image without cached dependency steps.
   help     Run scanner help inside the contained worker.
@@ -586,6 +682,9 @@ Commands:
   check    Run Ruby syntax and the focused options spec inside the worker.
   dependencies
            Verify and fingerprint the locked dependency and native baseline.
+  browser-check
+           Verify the pinned browser, driver, scanner integration, and sandbox.
+  suite    Run the Ruby 3.4 scanner and bundled-component spec suite.
   unsafe-check
            Verify default denial and trusted-local opt-in for legacy paths.
   a4-check
@@ -620,15 +719,36 @@ case "${1:-}" in
         action_main "$@"
         ;;
     build)
-        docker build --pull --tag "$IMAGE" .
+        docker build --pull --platform linux/amd64 --target browser \
+            --tag "$IMAGE" .
+        ;;
+    core-build)
+        docker build --pull --target core --tag "$CORE_IMAGE" .
         ;;
     clean-build)
-        docker build --pull --no-cache --tag "$IMAGE" .
+        docker build --pull --no-cache --platform linux/amd64 --target browser \
+            --tag "$IMAGE" .
         ;;
     audit|sbom)
         run_worker "$1" "$RUNTIME_SECONDS" 0
         ;;
-    help|version|fixture|check|dependencies|unsafe-check|a4-check|a5-check|a6-check|secrets-check|legacy-converter-check|evidence-check|characterize|characterization-mutations)
+    browser-check|fixture)
+        verify_seccomp_profile
+        run_worker "$1" "$RUNTIME_SECONDS" 1 1
+        ;;
+    a5-check|a6-check|secrets-check)
+        verify_seccomp_profile
+        run_worker "$1" 300 1 1
+        ;;
+    suite)
+        verify_seccomp_profile
+        run_worker "$1" 28800 1 1
+        ;;
+    characterize|characterization-mutations)
+        verify_seccomp_profile
+        run_worker "$1" 300 1 1
+        ;;
+    help|version|check|dependencies|unsafe-check|a4-check|legacy-converter-check|evidence-check)
         run_worker "$1"
         ;;
     smoke)

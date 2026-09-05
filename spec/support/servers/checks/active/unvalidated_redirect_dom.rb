@@ -10,6 +10,10 @@ get '/' do
     EOHTML
 end
 
+get %r{/(?:link|form|cookie|ui_form)/redirect/\d+} do
+    'redirected'
+end
+
 get '/link' do
     <<-EOHTML
         <a href="/link/straight#/?input=default">Link</a>

@@ -32,6 +32,10 @@ multi(0)disk(0)rdisk(0)partition(1)\WINDOWS="Microsoft Windows XP Professional" 
 def get_variations( system, str )
     current_check.payloads[system].each do |payload|
         return OUT[system] if payload == str
+
+        # Rack normalizes repeated encoded path backslashes to one slash.
+        return OUT[system] if system == :windows &&
+            payload.tr( '\\', '/' ).squeeze( '/' ) == str
     end
 
     ''
@@ -97,7 +101,7 @@ STRINGS.keys.each do |platform|
     end
 
     get "/#{platform_str}/link-template/straight/input/*/stuff" do
-        val = URI.decode( params[:splat].first )
+        val = URI::DEFAULT_PARSER.unescape( params[:splat].first )
         default = 'default'
         return if val.start_with?( default )
 
@@ -105,7 +109,7 @@ STRINGS.keys.each do |platform|
     end
 
     get "/#{platform_str}/link-template/append/input/*/stuff" do
-        val = URI.decode( params[:splat].first )
+        val = URI::DEFAULT_PARSER.unescape( params[:splat].first )
         default = 'default'
         return if !val.start_with?( default )
 

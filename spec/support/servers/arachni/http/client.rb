@@ -76,14 +76,6 @@ get '/stream' do
     end
 end
 
-get '/fail_stream' do
-    stream do |out|
-        fail
-
-        out.flush
-    end
-end
-
 get '/fast_stream' do
     stream do |out|
         5.times do |i|
@@ -138,6 +130,7 @@ get '/auth/weird-chars' do
 end
 
 post '/body' do
+    request.body.rewind
     request.body.read
 end
 
@@ -180,11 +173,11 @@ options '/' do
 end
 
 get '/echo' do
-    YAML.dump params
+    YAML.dump params.to_h
 end
 
 post '/echo' do
-    YAML.dump env['rack.request.form_hash']
+    YAML.dump env['rack.request.form_hash'].to_h
 end
 
 get '/redirect' do
@@ -205,6 +198,7 @@ end
 
 get '/sleep' do
     sleep 5
+    'Slept'
 end
 
 get '/set_and_preserve_cookies' do

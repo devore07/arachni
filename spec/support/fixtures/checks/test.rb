@@ -16,7 +16,7 @@ class Arachni::Checks::Test < Arachni::Check::Base
         return if !@prepared
         @ran = true
 
-        Arachni::HTTP::Client.get( "http://localhost/#{shortname}" ){}
+        Arachni::HTTP::Client.get( "http://127.0.0.1/#{shortname}" ){}
     end
 
     def clean_up

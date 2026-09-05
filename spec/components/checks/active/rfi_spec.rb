@@ -12,7 +12,7 @@ describe name_from_filename do
         {
             Element::Form         => 24,
             Element::Link         => 24,
-            Element::Cookie       => 18,
+            Element::Cookie       => 12,
             Element::Header       => 6,
             Element::JSON         => 12,
             Element::XML          => 12,

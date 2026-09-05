@@ -167,7 +167,7 @@ class Connection < Arachni::Reactor::Connection
 
         print_debug_level_3 'Processed request.'
 
-        reactor.schedule { handle_response( response ) }
+        reactor.schedule { @parent.activate { handle_response( response ) } }
     end
 
     def http_version

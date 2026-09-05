@@ -776,6 +776,7 @@ end
 get '/debug' do
     <<-EOHTML
     <html>
+        <style>form { min-height: 1px; }</style>
         <script>
             function onClick( some, arguments, here ) {
                 #{params[:input]};
@@ -806,6 +807,7 @@ end
 get '/needs-injector' do
     <<-EOHTML
     <html>
+        <style>form { min-height: 1px; }</style>
         <script>
             function onClick( some, arguments, here ) {
                 #{params[:input]};

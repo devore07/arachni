@@ -3,13 +3,15 @@ require 'json'
 require 'sinatra'
 require 'sinatra/contrib'
 require_relative '../check_server'
-require 'open-uri'
+
+RFI_RESOURCE  = 'http://tests.arachni-scanner.com/rfi.md5.txt'
+RFI_SIGNATURE = '705cd559b16e6946826207c2199bd890'
 
 def get_variations( str )
     return if str.to_s.empty?
 
     str = "http://#{str}" if !str.downcase.start_with?( 'http://' )
-    open( str.split( "\0" ).first ) rescue nil
+    RFI_SIGNATURE if str.split( "\0" ).first.downcase == RFI_RESOURCE
 end
 
 before do

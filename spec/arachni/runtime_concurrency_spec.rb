@@ -163,6 +163,23 @@ describe 'Concurrent scan runtimes' do
         proxies.to_a.each(&:shutdown)
     end
 
+    it 'keeps RPC instance registries in their owning runtimes' do
+        runtimes = [
+            Arachni::Runtime.new(scan_options( 'first', nil, nil )),
+            Arachni::Runtime.new(scan_options( 'second', nil, nil ))
+        ]
+        registries = runtimes.map do |runtime|
+            runtime.activate { Arachni::Processes::Instances.instance }
+        end
+
+        expect(registries.first).to equal(runtimes.first.instances)
+        expect(registries.last).to equal(runtimes.last.instances)
+        expect(registries.first).not_to equal(registries.last)
+
+        registries.each { |registry| expect(registry).to receive(:stop_all).once }
+        runtimes.each(&:clean_up)
+    end
+
     it 'isolates concurrent queues, findings, metrics and status' do
         first  = finding_scan([:links, :forms, :cookies])
         second = finding_scan([:links])

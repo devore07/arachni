@@ -7,9 +7,6 @@ class Arachni::BrowserCluster::Worker
 end
 
 describe Arachni::BrowserCluster::Worker do
-    before( :each ) do
-        @cluster = Arachni::BrowserCluster.new( pool_size: 1 )
-    end
     after( :each ) do
         @cluster.shutdown if @cluster
         @worker.shutdown  if @worker
@@ -42,6 +39,10 @@ describe Arachni::BrowserCluster::Worker do
     end
 
     describe '#run_job' do
+        before( :each ) do
+            @cluster = Arachni::BrowserCluster.new( pool_size: 1 )
+        end
+
         it 'processes jobs from #master' do
             expect(subject).to receive(:run_job).with(custom_job)
             @cluster.queue( custom_job ){}

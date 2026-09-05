@@ -13,5 +13,6 @@ end
 TYPES.each do |k, v|
     get "/#{k}" do
         headers 'Content-Type' => v
+        ''
     end
 end

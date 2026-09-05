@@ -6,8 +6,8 @@ describe name_from_filename do
     before ( :all ) do
         options.url = url
         framework.options.audit.elements :links
-        framework.checks.load :xss
     end
+    before { framework.checks.load :xss }
 
     def results
         <<YAML

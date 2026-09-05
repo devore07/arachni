@@ -2,31 +2,61 @@ require 'spec_helper'
 require 'json'
 
 describe 'Arachni::RPC::Server::Framework' do
-    before( :all ) do
-        @opts = Arachni::Options.instance
-
-        @instance  = instance_spawn
-        @framework = @instance.framework
-        @checks    = @instance.checks
-        @plugins   = @instance.plugins
-
-        @instance_clean  = instance_spawn
-        @framework_clean = @instance_clean.framework
+    def spawn_instance
+        instance_spawn( fork: true )
     end
+
+    def clean_instance
+        @clean_instance ||= spawn_instance
+    end
+
+    def clean_framework
+        clean_instance.framework
+    end
+
+    def scanned_instance
+        return @scanned_instance if @scanned_instance
+
+        instance = spawn_instance
+        instance.options.url = web_server_url_for( :framework )
+        instance.options.set browser_cluster: { pool_size: 0 }
+        instance.checks.load( 'test' )
+        instance.framework.run
+        Timeout.timeout( 30 ) { sleep 0.1 while instance.framework.busy? }
+
+        @scanned_instance = instance
+    end
+
+    def status_instance
+        return @status_instance if @status_instance
+
+        instance = spawn_instance
+        instance.options.url = web_server_url_for( :framework ) + '/crawl'
+        instance.options.set browser_cluster: { pool_size: 0 }
+        instance.checks.load( 'test' )
+
+        @status_instance = instance
+    end
+
     before( :each ) { reset_options }
 
     describe '#errors' do
+        it 'returns an empty list when no errors have been logged' do
+            expect(clean_framework.errors).to eq []
+        end
+
         context 'when no argument has been provided' do
             it 'returns all logged errors' do
                 test = 'Test'
-                @instance.framework.error_test test
-                expect(@instance.framework.errors.last).to end_with test
+                clean_framework.error_test test
+                expect(clean_framework.errors.last).to end_with test
             end
         end
         context 'when a start line-range has been provided' do
             it 'returns all logged errors after that line' do
-                initial_errors = @instance.framework.errors
-                errors = @instance.framework.errors( 10 )
+                12.times { |i| clean_framework.error_test "Test #{i}" }
+                initial_errors = clean_framework.errors
+                errors = clean_framework.errors( 10 )
 
                 expect(initial_errors[10..-1]).to eq(errors)
             end
@@ -36,41 +66,43 @@ describe 'Arachni::RPC::Server::Framework' do
     describe '#busy?' do
         context 'when the scan is not running' do
             it 'returns false' do
-                expect(@framework_clean.busy?).to be_falsey
+                expect(clean_framework.busy?).to be_falsey
             end
         end
         context 'when the scan is running' do
             it 'returns true' do
-                @instance.options.url = web_server_url_for( :auditor ) + '/sleep'
-                @checks.load( 'test' )
-                expect(@framework.run).to be_truthy
-                expect(@framework.busy?).to be_truthy
+                instance = spawn_instance
+                instance.options.url = web_server_url_for( :auditor ) + '/sleep'
+                instance.options.set browser_cluster: { pool_size: 0 }
+                instance.checks.load( 'test' )
+                expect(instance.framework.run).to be_truthy
+                expect(instance.framework.busy?).to be_truthy
             end
         end
     end
     describe '#version' do
         it 'returns the system version' do
-            expect(@framework_clean.version).to eq(Arachni::VERSION)
+            expect(clean_framework.version).to eq(Arachni::VERSION)
         end
     end
     describe '#master?' do
         it 'returns false' do
-            expect(@framework_clean.master?).to be_falsey
+            expect(clean_framework.master?).to be_falsey
         end
     end
     describe '#slave?' do
         it 'returns false' do
-            expect(@framework_clean.slave?).to be_falsey
+            expect(clean_framework.slave?).to be_falsey
         end
     end
     describe '#solo?' do
         it 'returns true' do
-            expect(@framework_clean.solo?).to be_truthy
+            expect(clean_framework.solo?).to be_truthy
         end
     end
     describe '#list_plugins' do
         it 'lists all available plugins' do
-            plugins = @framework_clean.list_plugins
+            plugins = clean_framework.list_plugins
             expect(plugins.size).to eq(7)
             plugin = plugins.select { |i| i[:name] =~ /default/i }.first
             expect(plugin[:name]).to eq('Default')
@@ -91,7 +123,7 @@ describe 'Arachni::RPC::Server::Framework' do
     end
     describe '#list_reporters' do
         it 'lists all available reporters' do
-            reporters = @framework_clean.list_reporters
+            reporters = clean_framework.list_reporters
             expect(reporters).to be_any
             report_with_opts = reporters.select{ |r| r[:options].any? }.first
             expect(report_with_opts[:options].first).to be_kind_of( Hash )
@@ -100,109 +132,92 @@ describe 'Arachni::RPC::Server::Framework' do
 
     describe '#list_checks' do
         it 'lists all available checks' do
-            expect(@framework_clean.list_checks).to be_any
+            expect(clean_framework.list_checks).to be_any
         end
     end
 
     describe '#list_platforms' do
         it 'lists all available platforms' do
-            expect(@framework_clean.list_platforms).to eq(Arachni::Framework.new.list_platforms)
+            expect(clean_framework.list_platforms).to eq(Arachni::Framework.new.list_platforms)
         end
     end
 
     describe '#run' do
         it 'performs a scan' do
-            instance = @instance_clean
-            instance.options.url = web_server_url_for( :framework )
-            instance.checks.load( 'test' )
-            instance.framework.run
-            sleep( 1 ) while instance.framework.busy?
-            expect(instance.framework.issues).to be_any
+            expect(scanned_instance.framework.issues).to be_any
         end
 
         it 'handles pages with JavaScript code' do
-            @opts.paths.checks = fixtures_path + '/signature_check/'
+            Arachni::Options.paths.checks = fixtures_path + '/signature_check/'
 
-            instance = instance_spawn
+            instance = spawn_instance
             instance.options.url = web_server_url_for( :auditor ) + '/with_javascript'
             instance.options.set audit: { elements: [:links, :forms, :cookies] }
             instance.checks.load :signature
 
             instance.framework.run
-            sleep 0.1 while instance.framework.busy?
+            Timeout.timeout( 60 ) { sleep 0.1 while instance.framework.busy? }
 
             expect(instance.framework.issues.
-                map { |i| i.vector.affected_input_name }.uniq).to be
-                %w(link_input form_input cookie_input).sort
+                map { |i| i.vector.affected_input_name }.uniq.sort).to eq(
+                    %w(link_input form_input cookie_input).sort
+                )
         end
 
         it 'handles AJAX' do
-            @opts.paths.checks = fixtures_path + '/signature_check/'
+            Arachni::Options.paths.checks = fixtures_path + '/signature_check/'
 
-            instance = instance_spawn
+            instance = spawn_instance
             instance.options.url = web_server_url_for( :auditor ) + '/with_ajax'
             instance.options.set audit: { elements: [:links, :forms, :cookies] }
             instance.checks.load :signature
 
             instance.framework.run
-            sleep 0.1 while instance.framework.busy?
+            Timeout.timeout( 60 ) { sleep 0.1 while instance.framework.busy? }
 
             expect(instance.framework.issues.
-                map { |i| i.vector.affected_input_name }.uniq).to be
-                %w(link_input form_input cookie_taint).sort
+                map { |i| i.vector.affected_input_name }.uniq.sort).to eq(
+                    %w(link_input form_input cookie_taint).sort
+                )
         end
 
     end
     describe '#report' do
         it 'returns an report object' do
-            report = @instance_clean.framework.report
+            report = scanned_instance.framework.report
             expect(report.is_a?( Arachni::Report )).to be_truthy
             expect(report.issues).to be_any
         end
     end
     describe '#statistics' do
         it 'returns a hash containing general runtime statistics' do
-            instance = @instance_clean
-            instance.options.url = web_server_url_for( :framework )
-            instance.checks.load( 'test' )
-            expect(instance.framework.run).to be_truthy
-
-            expect(instance.framework.statistics).to be_kind_of Hash
+            expect(scanned_instance.framework.statistics).to be_kind_of Hash
         end
     end
     describe '#status' do
-        before( :all ) do
-            @instance = instance_spawn
-            @instance.options.url = web_server_url_for( :framework ) + '/crawl'
-            @instance.checks.load( 'test' )
-        end
         context 'after initialization' do
             it 'returns :ready' do
-                expect(@instance.framework.status).to eq(:ready)
+                expect(status_instance.framework.status).to eq(:ready)
             end
         end
         context 'after #run has been called' do
             it 'returns :scanning' do
-                expect(@instance.framework.run).to be_truthy
+                expect(status_instance.framework.run).to be_truthy
                 sleep 2
-                expect(@instance.framework.status).to eq(:scanning)
+                expect(status_instance.framework.status).to eq(:scanning)
             end
         end
         context 'once the scan had completed' do
             it 'returns :done' do
-                instance = instance_spawn
-                instance.options.url = web_server_url_for( :framework )
-                instance.checks.load( 'test' )
-                instance.framework.run
-                sleep 1 while instance.framework.busy?
-                expect(instance.framework.status).to eq(:done)
+                expect(scanned_instance.framework.status).to eq(:done)
             end
         end
     end
     describe '#clean_up' do
         it 'sets the framework state to finished and wait for plugins to finish' do
-            instance = instance_spawn
+            instance = spawn_instance
             instance.options.url = web_server_url_for( :framework_multi )
+            instance.options.set browser_cluster: { pool_size: 0 }
             instance.checks.load( 'test' )
             instance.plugins.load( { 'wait' => {} } )
             expect(instance.framework.run).to be_truthy
@@ -213,6 +228,7 @@ describe 'Arachni::RPC::Server::Framework' do
             expect(results).to be_any
             expect(results[:wait]).to be_any
             expect(results[:wait][:results]).to eq({ 'stuff' => true })
+            expect(instance.framework.progress[:messages]).to be_empty
         end
     end
     describe '#progress' do
@@ -220,7 +236,7 @@ describe 'Arachni::RPC::Server::Framework' do
 
         context 'when called without options' do
             it 'returns all progress data' do
-                instance = @instance_clean
+                instance = scanned_instance
 
                 data = instance.framework.progress
                 expect(data.keys.sort).to eq(@progress_keys)
@@ -239,25 +255,26 @@ describe 'Arachni::RPC::Server::Framework' do
             describe ':errors' do
                 context 'when set to true' do
                     it 'includes all error messages' do
-                        expect(@instance_clean.framework.
-                            progress( errors: true )[:errors]).to be_empty
+                        initial_errors = scanned_instance.framework.
+                            progress( errors: true )[:errors]
 
                         test = 'Test'
-                        @instance_clean.framework.error_test test
+                        scanned_instance.framework.error_test test
 
-                        expect(@instance_clean.framework.
-                            progress( errors: true )[:errors].last).
-                                to end_with test
+                        errors = scanned_instance.framework.
+                            progress( errors: true )[:errors]
+                        expect(errors.size).to be > initial_errors.size
+                        expect(errors.last).to end_with test
                     end
                 end
                 context 'when set to an Integer' do
                     it 'returns all logged errors after that line' do
-                        @instance_clean.framework.error_test 'test'
+                        scanned_instance.framework.error_test 'test'
 
-                        initial_errors = @instance_clean.framework.
+                        initial_errors = scanned_instance.framework.
                             progress( errors: true )[:errors]
 
-                        errors = @instance_clean.framework.
+                        errors = scanned_instance.framework.
                             progress( errors: 10 )[:errors]
 
                         expect(errors).to eq(initial_errors[10..-1])
@@ -268,18 +285,19 @@ describe 'Arachni::RPC::Server::Framework' do
             describe ':sitemap' do
                 context 'when set to true' do
                     it 'returns entire sitemap' do
-                        expect(@instance_clean.framework.
+                        expect(scanned_instance.framework.
                             progress( sitemap: true )[:sitemap]).to eq(
-                            @instance_clean.framework.sitemap
+                            scanned_instance.framework.sitemap
                         )
                     end
                 end
 
                 context 'when an index has been provided' do
                     it 'returns all entries after that line' do
-                        instance = instance_spawn
+                        instance = spawn_instance
                         instance.options.set(
                             url: web_server_url_for( :framework_multi ),
+                            browser_cluster: { pool_size: 0 },
                             scope: {
                                 page_limit: 50
                             }
@@ -297,7 +315,7 @@ describe 'Arachni::RPC::Server::Framework' do
             describe ':issue' do
                 context 'when set to false' do
                     it 'excludes issues' do
-                        expect(@instance_clean.framework.progress(
+                        expect(scanned_instance.framework.progress(
                             issues: false
                         )).not_to include :issues
                     end
@@ -306,7 +324,7 @@ describe 'Arachni::RPC::Server::Framework' do
             describe ':as_hash' do
                 context 'when set to true' do
                     it 'includes issues as a hash' do
-                        expect(@instance_clean.framework.progress(
+                        expect(scanned_instance.framework.progress(
                             as_hash: true
                         )[:issues].first.is_a?( Hash )).to be_truthy
                     end
@@ -318,17 +336,18 @@ describe 'Arachni::RPC::Server::Framework' do
     describe '#sitemap_entries' do
         context 'when no argument has been provided' do
             it 'returns entire sitemap' do
-                expect(@instance_clean.framework.sitemap_entries).to eq(
-                    @instance_clean.framework.sitemap
+                expect(scanned_instance.framework.sitemap_entries).to eq(
+                    scanned_instance.framework.sitemap
                 )
             end
         end
 
         context 'when an index has been provided' do
             it 'returns all entries after that line' do
-                instance = instance_spawn
+                instance = spawn_instance
                 instance.options.set(
                     url: web_server_url_for( :framework_multi ),
+                    browser_cluster: { pool_size: 0 },
                     scope: {
                         page_limit: 50
                     }
@@ -346,42 +365,44 @@ describe 'Arachni::RPC::Server::Framework' do
 
     describe '#self_url' do
         it 'returns the RPC URL' do
-            expect(@instance_clean.framework.self_url).to eq(@instance_clean.url)
+            expect(clean_framework.self_url).to eq(clean_instance.url)
         end
     end
 
     describe '#token' do
-        it 'returns the RPC token' do
-            expect(@instance_clean.framework.token).to eq(instance_token_for( @instance_clean ))
+        it 'returns a protected RPC token reference' do
+            token = clean_framework.token
+            expect(Arachni::Support::Secrets.reference?( token )).to be_truthy
+            expect(token).not_to eq(instance_token_for( clean_instance ))
         end
     end
 
     describe '#report_as' do
         context 'when passed a valid reporter name' do
             it 'returns the report as a string' do
-                json = @instance_clean.framework.report_as( :json )
+                json = scanned_instance.framework.report_as( :json )
                 expect(JSON.parse( json )['findings'].size).to eq(
-                    @instance_clean.framework.report.issues.size
+                    scanned_instance.framework.report.issues.size
                 )
             end
 
             context 'which does not support the \'outfile\' option' do
                 it 'raises an exception' do
-                    expect { @instance_clean.framework.report_as( :stdout ) }.to raise_error
+                    expect { clean_framework.report_as( :stdout ) }.to raise_error
                 end
             end
         end
 
         context 'when passed an invalid reporter name' do
             it 'raises an exception' do
-                expect { @instance_clean.framework.report_as( :blah ) }.to raise_error
+                expect { clean_framework.report_as( :blah ) }.to raise_error
             end
         end
     end
 
     describe '#issues' do
         it 'returns an array of issues' do
-            issues = @instance_clean.framework.issues
+            issues = scanned_instance.framework.issues
             expect(issues).to be_any
 
             issue = issues.first
@@ -391,7 +412,7 @@ describe 'Arachni::RPC::Server::Framework' do
 
     describe '#issues_as_hash' do
         it 'returns an array of issues as hash' do
-            issues = @instance_clean.framework.issues_as_hash
+            issues = scanned_instance.framework.issues_as_hash
             expect(issues).to be_any
 
             issue = issues.first

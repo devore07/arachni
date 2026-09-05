@@ -481,6 +481,14 @@ describe Arachni::Issue do
             expect(issue.finding.deduplication_key).
                 to eq(original.deduplication_key)
         end
+
+        it 'uses the audited vector method for active finding identity' do
+            changed = active_issue.deep_clone
+            changed.vector.method = :post
+
+            expect(changed.finding.to_h['affected']['operation']['method']).to eq('post')
+            expect(changed.deduplication_key).not_to eq(active_issue.deduplication_key)
+        end
     end
 
     describe '#unique_id' do

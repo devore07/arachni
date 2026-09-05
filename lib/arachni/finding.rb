@@ -23,9 +23,8 @@ class Finding
         mappings   = check[:mappings] || check['mappings'] || {}
         page       = page_snapshot issue.page
         request    = page['request'] || {}
-        method     = request[:method] ||
-            request['method'] ||
-            (issue.vector.respond_to?( :method ) ? issue.vector.method : nil)
+        method     = issue.vector.method if issue.active?
+        method   ||= request[:method] || request['method']
         input_name = issue.vector.respond_to?( :affected_input_name ) ?
             issue.vector.affected_input_name : nil
         input_value = issue.vector.respond_to?( :affected_input_value ) ?

@@ -14,7 +14,7 @@ describe Arachni::Policy do
 
     it 'requires an explicit policy for private targets' do
         Arachni::Options.url = 'http://internal.example:8080/'
-        policy = policy_for 'internal.example' => ['10.0.0.4']
+        policy = policy_for({ 'internal.example' => ['10.0.0.4'] })
 
         expect { policy.authorize!( Arachni::Options.url ) }.
             to raise_error(Arachni::Policy::Denied) { |error|
@@ -22,7 +22,7 @@ describe Arachni::Policy do
             }
 
         Arachni::Options.policy.allowed_private_ranges = ['10.0.0.0/24']
-        decision = policy_for( 'internal.example' => ['10.0.0.4'] ).
+        decision = policy_for({ 'internal.example' => ['10.0.0.4'] }).
             authorize!( Arachni::Options.url )
         expect(decision.reason).to eq(:target_admitted)
     end
@@ -36,15 +36,17 @@ describe Arachni::Policy do
             'link.example'     => ['fe80::1']
         }.each do |host, answers|
             Arachni::Options.url = "http://#{host}:8080/"
-            expect { policy_for( host => answers ).authorize!( Arachni::Options.url ) }.
+            expect { policy_for({ host => answers }).authorize!( Arachni::Options.url ) }.
                 to raise_error(Arachni::Policy::Denied)
         end
     end
 
     it 'denies host, port and redirect escapes with non-secret reasons' do
         policy = policy_for(
-            'example.com' => ['93.184.216.34'],
-            'other.test'  => ['93.184.216.35']
+            {
+                'example.com' => ['93.184.216.34'],
+                'other.test'  => ['93.184.216.35']
+            }
         )
 
         {
@@ -100,7 +102,7 @@ describe Arachni::Policy do
 
     it 'sends no mutations in passive mode' do
         Arachni::Options.policy.mode = :passive
-        policy = policy_for 'example.com' => ['93.184.216.34']
+        policy = policy_for({ 'example.com' => ['93.184.216.34'] })
 
         expect {
             policy.authorize_request!(
@@ -131,7 +133,7 @@ describe Arachni::Policy do
 
     it 'blocks destructive methods and sensitive paths in safe-active mode' do
         Arachni::Options.policy.sensitive_paths = ['/admin/']
-        policy = policy_for 'example.com' => ['93.184.216.34']
+        policy = policy_for({ 'example.com' => ['93.184.216.34'] })
 
         {
             [:delete, '/']        => :destructive_method,
@@ -150,7 +152,7 @@ describe Arachni::Policy do
     it 'requires invasive mode and still enforces per-scan budgets' do
         Arachni::Options.policy.mode = :invasive
         Arachni::Options.policy.request_limit = 1
-        policy = policy_for 'example.com' => ['93.184.216.34']
+        policy = policy_for({ 'example.com' => ['93.184.216.34'] })
 
         policy.authorize_request!(
             Arachni::Options.url, method: :delete, mutation: true
@@ -185,7 +187,7 @@ describe Arachni::Policy do
     it 'budgets browser events and exposes categorized policy evidence' do
         Arachni::Options.policy.mode = :invasive
         Arachni::Options.policy.browser_event_limit = 1
-        policy = policy_for 'example.com' => ['93.184.216.34']
+        policy = policy_for({ 'example.com' => ['93.184.216.34'] })
 
         policy.authorize_browser_event!( Arachni::Options.url )
         expect {

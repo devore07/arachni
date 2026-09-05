@@ -30,6 +30,16 @@ describe Arachni::Browser do
                 with(path: '/opt/chromedriver').and_return(:service)
             expect(described_class.service( compatibility )).to eq(:service)
         end
+
+        it 'identifies headless shell for ChromeDriver startup' do
+            allow(described_class).to receive(:browser_executable).
+                and_return('/opt/chrome-headless-shell')
+            allow(described_class).to receive(:command_version).
+                and_return('Chrome 120.0.1')
+
+            expect(described_class.compatibility[:browser_name]).
+                to eq('chrome-headless-shell')
+        end
     end
 
     it 'captures bounded browser logs with scope, budget, identity and redaction' do
@@ -84,7 +94,7 @@ describe Arachni::Browser do
         allow(logs).to receive(:get).with(:browser).and_return([
             LogEntry.new('password=secret', :warning, 1_000)
         ])
-        selenium = double(manage: double(logs: logs))
+        selenium = double(logs: logs)
         browser.instance_variable_set :@selenium, selenium
 
         browser.send :drain_browser_logs

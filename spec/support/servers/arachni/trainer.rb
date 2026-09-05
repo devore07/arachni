@@ -28,6 +28,7 @@ end
 
 get '/non_text_content_type' do
     headers 'Content-Type' => "foo"
+    ''
 end
 
 get '/new_form' do

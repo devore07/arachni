@@ -1,6 +1,7 @@
 require 'sinatra/base'
 require 'webrick'
 require 'webrick/https'
+require 'rackup/handler/webrick'
 require 'openssl'
 
 options = {
@@ -27,11 +28,12 @@ class BrowserHTTPSServer < Sinatra::Base
 
     get '/safe' do
         headers 'Strict-Transport-Security' => 'max-age=9999'
+        ''
     end
 
 end
 
-server = ::Rack::Handler::WEBrick
+server = ::Rackup::Handler::WEBrick
 trap( :INT ) { server.shutdown }
 
-server.run( BrowserHTTPSServer, options )
+server.run( BrowserHTTPSServer, **options )

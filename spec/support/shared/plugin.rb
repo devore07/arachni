@@ -1,15 +1,12 @@
 shared_examples_for 'plugin' do
     include_examples 'component'
 
-    before( :all ) do
-        FileUtils.cp "#{fixtures_path}checks/test2.rb", options.paths.checks
-    end
-    after( :all ) do
-        FileUtils.rm "#{options.paths.checks}test2.rb"
-    end
-
     before( :each ) do
-        framework.checks.load :test2
+        context_options = @f ? @f.options : Arachni::Options.global_instance
+        @f = Arachni::Framework.new Arachni::Options.copy( context_options )
+        framework.checks['test2'] = framework.checks.send(
+            :load_from_path, fixtures_path + 'checks/test2.rb'
+        )
         framework.plugins.load @name
     end
     after( :each ) do

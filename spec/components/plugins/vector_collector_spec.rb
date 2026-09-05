@@ -17,37 +17,45 @@ __URL__:
   url: __URL__
   inputs:
     link_input: blah
+  raw_inputs: []
   action: __URL__link
   method: get
-  source: <a href="/link?link_input=blah">A link</a>
+  source: |-
+    <a href="/link?link_input=blah">
+      A link
+    </a>
 - class: Arachni::Element::Form
   type: :form
   url: __URL__
   inputs:
     form-input: ''
+  raw_inputs: []
   action: __URL__
   method: post
   source: |-
     <form method="post">
-                <input name="form-input">
-            </form>
+      <input name="form-input">
+      </input>
+    </form>
 - class: Arachni::Element::Cookie
   type: :cookie
   url: __URL__
   inputs:
     cookie1: val1
+  raw_inputs: []
   action: __URL__
   method: get
-  source: cookie1=val1; domain=127.0.0.2; path=/; HttpOnly
+  source: cookie1=val1; domain=127.0.0.1; path=/; httponly
 __URL__link?link_input=blah:
 - class: Arachni::Element::Cookie
   type: :cookie
   url: __URL__
   inputs:
     cookie1: val1
+  raw_inputs: []
   action: __URL__link?link_input=blah
   method: get
-  source: cookie1=val1; domain=127.0.0.2; path=/; HttpOnly
+  source: cookie1=val1; domain=127.0.0.1; path=/; httponly
 YAML
     end
 

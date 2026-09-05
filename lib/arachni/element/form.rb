@@ -419,7 +419,7 @@ class Form < Base
 
                 # Slower, but reliable.
                 rescue ArgumentError
-                    URI.decode( string.gsub( '+', ' ' ) )
+                    ::URI::DEFAULT_PARSER.unescape( string.gsub( '+', ' ' ) )
                 end
             end
         end

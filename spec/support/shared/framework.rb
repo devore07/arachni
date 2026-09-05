@@ -13,6 +13,7 @@ shared_examples_for 'framework' do
         @options.paths.checks    = fixtures_path + '/signature_check/'
 
         @f = Arachni::Framework.new
+        @options = @f.options
         @f.options.url = @url
     end
     after( :each ) do

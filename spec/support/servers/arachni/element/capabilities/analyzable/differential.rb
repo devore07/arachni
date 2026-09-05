@@ -142,13 +142,13 @@ end
 
 
 get '/unstable' do
-    @@calls ||= 0
-    @@calls  += 1
+    $calls ||= 0
+    $calls  += 1
     empty    = false
 
     out = case params[:input]
               when 'bad'
-                  'Could not find any results, bugger off!' * 100 if @@calls >= 2
+                  'Could not find any results, bugger off!' * 100 if $calls >= 2
               when 'good', 'blah'
                   '1 item found: Blah blah blah...'
               else

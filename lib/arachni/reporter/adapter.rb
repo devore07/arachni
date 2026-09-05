@@ -72,8 +72,17 @@ class Adapter
             match && match[1]
         end
 
+        def arguments; self[:arguments]; end
+        def line;      self[:line]; end
+        def name;      self[:name]; end
+        def source;    self[:source]; end
+
         def url
             self[:url]
+        end
+
+        def action
+            self[:action] || url
         end
 
         def signature_arguments

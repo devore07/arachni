@@ -84,15 +84,18 @@ describe Arachni::Rest::Server do
         }.to raise_error ArgumentError, /username and password/
     end
 
-    context 'supports compressing as' do
-        ['deflate','gzip', 'deflate,gzip','gzip,deflate'].each do |compression_method|
-
+    context 'supports gzip compression for' do
+        ['gzip', 'deflate,gzip', 'gzip,deflate'].each do |compression_method|
             it compression_method do
                 get '/', {}, { 'HTTP_ACCEPT_ENCODING' => compression_method }
-                expect( response.headers['Content-Encoding'] ).to eq compression_method.split( ',' ).first
+                expect( response.headers['Content-Encoding'] ).to eq 'gzip'
             end
-
         end
+    end
+
+    it 'does not advertise unsupported deflate compression' do
+        get '/', {}, { 'HTTP_ACCEPT_ENCODING' => 'deflate' }
+        expect(response.headers['Content-Encoding']).to be_nil
     end
 
     context 'when the client does not support compression' do
@@ -373,7 +376,7 @@ describe Arachni::Rest::Server do
             it 'returns scan report as JSON' do
                 get url
 
-                %w(version options issues sitemap plugins start_datetime
+                %w(version options findings sitemap plugins start_datetime
                 finish_datetime).each do |key|
                     expect(response_data).to include key
                 end
@@ -437,7 +440,7 @@ describe Arachni::Rest::Server do
             it 'returns scan report as JSON' do
                 get url
 
-                %w(version options issues sitemap plugins start_datetime
+                %w(version options findings sitemap plugins start_datetime
                 finish_datetime).each do |key|
                     expect(response_data).to include key
                 end
@@ -502,10 +505,10 @@ describe Arachni::Rest::Server do
             it 'returns scan report as YAML' do
                 get url
 
-                data = YAML.load( response_body )
-                %w(version options issues sitemap plugins start_datetime
+                data = YAML.safe_load( response_body )
+                %w(version options findings sitemap plugins start_datetime
                 finish_datetime).each do |key|
-                    expect(data).to include key.to_sym
+                    expect(data).to include key
                 end
             end
 

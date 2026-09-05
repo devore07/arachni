@@ -18,6 +18,18 @@ class Instances
     include Singleton
     include Utilities
 
+    class << self
+        alias :global_instance :instance
+
+        def instance
+            if defined?( Arachni::Runtime ) && Arachni::Runtime.current
+                return Arachni::Runtime.current.instances
+            end
+
+            global_instance
+        end
+    end
+
     # @return   [Array<String>] URLs and tokens of all running Instances.
     attr_reader :list
 

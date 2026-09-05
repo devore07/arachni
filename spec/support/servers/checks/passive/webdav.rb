@@ -10,6 +10,7 @@ end
 
 options '/' do
     headers 'Allow' => 'STUFF, PROPFIND'
+    ''
 end
 
 get '/safe' do
@@ -17,6 +18,7 @@ get '/safe' do
 end
 options '/safe' do
     headers 'Allow' => ''
+    ''
 end
 
 get '/empty' do

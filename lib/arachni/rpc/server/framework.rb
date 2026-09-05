@@ -171,6 +171,8 @@ class Framework < ::Arachni::Framework
     #
     # You don't need to call this if you've let the scan complete.
     def clean_up( &block )
+        return runtime.activate { clean_up( &block ) } if Runtime.current != runtime
+
         if @rpc_cleaned_up
             # Don't shutdown the BrowserCluster here, its termination will be
             # handled by Instance#shutdown.

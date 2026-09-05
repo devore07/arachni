@@ -43,12 +43,12 @@ class TrainerMockFramework
         @on_page_audit << block
     end
 
-    def push_to_page_queue( page )
+    def push_to_page_queue( page, source: :page )
         @sitemap << page.url
         @pages << page
     end
 
-    def push_to_url_queue( url )
+    def push_to_url_queue( url, source: :discovery )
         @urls << url
     end
 end

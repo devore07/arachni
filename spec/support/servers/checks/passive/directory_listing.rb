@@ -18,13 +18,15 @@ get '/some/path.crap' do
 end
 
 get '/some*' do
-    req = URI.decode( env['PATH_INFO'].gsub( '/some', root ) ).gsub( '\\', '/' )
+    req = URI::DEFAULT_PARSER.unescape(
+        env['PATH_INFO'].gsub( '/some', root )
+    ).gsub( '\\', '/' )
     req << '/' if !req.end_with?( '/' )
 
     #ap req
     if File.directory?( req )
         Dir.glob( req + '*' ).join( '<br/>' )
-    elsif !File.exists?( req )
+    elsif !File.exist?( req )
         'Does not exist'
     end
 end

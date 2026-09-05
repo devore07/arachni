@@ -68,7 +68,7 @@ describe Arachni::Browser::Javascript::DOMMonitor do
     describe '#digest' do
         it 'returns a string digest of the current DOM tree' do
             load '/digest'
-            expect(subject.digest).to eq(-1011738060)
+            expect(subject.digest).to eq(1752637387)
 
             # expect(subject.digest).to eq('<HTML><HEAD><SCRIPT src=https://' <<
             #     'javascript.browser.arachni/polyfills.js><SCRIPT src=https://javascri' <<
@@ -81,7 +81,7 @@ describe Arachni::Browser::Javascript::DOMMonitor do
 
         it 'does not include <p> elements' do
             load '/digest/p'
-            expect(subject.digest).to eq(-22431432)
+            expect(subject.digest).to eq(616351428)
 
             # expect(subject.digest).to eq('<HTML><HEAD><SCRIPT src=https://' <<
             #     'javascript.browser.arachni/polyfills.js><SCRIPT src=https://javascript' <<
@@ -91,7 +91,7 @@ describe Arachni::Browser::Javascript::DOMMonitor do
 
         it "does not include 'data-arachni-id' attributes" do
             load '/digest/data-arachni-id'
-            expect(subject.digest).to eq(2050210901)
+            expect(subject.digest).to eq(-1681103135)
 
             # expect(subject.digest).to eq('<HTML><HEAD><SCRIPT src=https://' <<
             #     'javascript.browser.arachni/polyfills.js><SCRIPT src=https://javascript' <<

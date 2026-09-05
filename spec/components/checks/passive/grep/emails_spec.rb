@@ -3,6 +3,13 @@ require 'spec_helper'
 describe name_from_filename do
     include_examples 'check'
 
+    before do
+        allow( Resolv ).to receive( :getaddress ) do |domain|
+            raise Resolv::ResolvError if domain == 'does.not.exist.com'
+            '192.0.2.1'
+        end
+    end
+
     def self.elements
         [ Element::Body ]
     end

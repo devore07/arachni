@@ -46,7 +46,7 @@ class AuditorTest < Arachni::Check::Base
 end
 
 describe Arachni::Check::Auditor do
-    before :each do
+    around :each do |example|
         @opts = Arachni::Options.instance
         @opts.audit.elements Arachni::Page::ELEMENTS - [:link_templates]
 
@@ -55,10 +55,10 @@ describe Arachni::Check::Auditor do
 
         @framework = Arachni::Framework.new( @opts )
         AuditorTest.clear_info_cache
-    end
 
-    after :each do
-        @framework.clean_up
+        @framework.runtime.activate { example.run }
+    ensure
+        @framework.clean_up if @framework
     end
 
     after :all do
@@ -446,20 +446,19 @@ describe Arachni::Check::Auditor do
         end
 
         context 'and no types are specified by the check' do
-            it 'provides all types of elements but :inputs and :ui_forms'do
+            it 'provides all types of elements but :ui_inputs and :ui_forms'do
                 auditor.class.info[:elements].clear
 
-                expected_elements = Arachni::Page::ELEMENTS
-                expected_elements.delete :ui_inputs
-                expected_elements.delete :ui_forms
+                expected_elements = Arachni::Page::ELEMENTS - [:ui_inputs, :ui_forms]
 
                 elements = []
                 auditor.each_candidate_element do |element|
                     elements << element
                 end
 
-                expect(elements.map { |e| "#{e.type}s".to_sym }.uniq).to eq(Arachni::Page::ELEMENTS)
-                expect(elements).to eq((auditor.page.elements).
+                expect(elements.map { |e| "#{e.type}s".to_sym }.uniq).to eq(expected_elements)
+                expect(elements).to eq((auditor.page.elements -
+                    auditor.page.ui_inputs - auditor.page.ui_forms).
                     select { |e| e.inputs.any? })
             end
         end
@@ -982,6 +981,8 @@ describe Arachni::Check::Auditor do
     end
 
     describe '#trace_taint' do
+        before { @opts.policy.allowed_ports = [Arachni::URI(url).port] }
+
         context 'when tracing the data-flow' do
             let(:taint) { Arachni::Utilities.generate_token }
             let(:url) do

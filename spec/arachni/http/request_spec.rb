@@ -323,7 +323,7 @@ describe Arachni::HTTP::Request do
         it "fills in #{Arachni::HTTP::Request}#headers_string" do
             host = "#{Arachni::URI(@url).host}:#{Arachni::URI(@url).port}"
             expect(described_class.new( url: @url ).run.request.headers_string).to eq(
-                "GET / HTTP/1.1\r\nHost: #{host}\r\nAuthorization: Basic Og==\r\n" +
+                "GET / HTTP/1.1\r\nHost: #{host}\r\n" +
                     "Accept-Encoding: gzip, deflate\r\n" +
                     "User-Agent: #{Arachni::Options.http.user_agent}\r\nAccept: text/html," +
                     "application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8\r\n" +
@@ -1055,8 +1055,12 @@ describe Arachni::HTTP::Request do
                             )
                         end
 
-                        it 'removes it' do
-                            expect(subject.options[:maxfilesize]).to be_nil
+                        it 'retains the policy response limit' do
+                            policy = Arachni::Options.policy
+                            expect(subject.options[:maxfilesize]).to eq(
+                                [policy.response_bytes_limit,
+                                 policy.decompression_bytes_limit].min
+                            )
                         end
                     end
                 end

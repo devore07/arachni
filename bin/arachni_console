@@ -11,6 +11,7 @@ require_relative '../lib/arachni'
 require_relative '../ui/cli/output'
 require 'irb'
 require 'irb/completion'
+require 'readline'
 
 include Arachni
 include UI::Output
@@ -27,7 +28,7 @@ MAXHISTSIZE = 300
 
 begin
     histfile = File.expand_path( HISTFILE )
-    if File.exists?( histfile )
+    if File.exist?( histfile )
         lines = IO.readlines( histfile ).map { |line| line.chomp }
         Readline::HISTORY.push( *lines )
     end
@@ -35,6 +36,8 @@ begin
         lines = Readline::HISTORY.to_a.reverse.uniq.reverse
         lines = lines[-MAXHISTSIZE, MAXHISTSIZE] if lines.size > MAXHISTSIZE
         File.open( histfile, 'a' ) { |f| f.write( lines.join( "\n" ) ) }
+    rescue SystemCallError => e
+        puts "Error when saving permanent history: #{e}"
     end
 rescue => e
     puts "Error when configuring permanent history: #{e}"

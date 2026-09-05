@@ -1,17 +1,17 @@
 require 'sinatra'
 
-@@erratic = 0
+$erratic = 0
 
 def handler_response_1
-    "Random #{rand( 999 ).to_s} bits #{rand( 999 ).to_s} go #{rand( 999 ).to_s} here #{rand( 999 ).to_s}"
+    "Random #{rand( 9_999_999 ).to_s} bits #{rand( 9_999_999 ).to_s} go #{rand( 9_999_999 ).to_s} here #{rand( 9_999_999 ).to_s}"
 end
 
 def handler_response_2
-    "Other #{rand( 999 ).to_s} stuff #{rand( 999 ).to_s} are #{rand( 999 ).to_s} here #{rand( 999 ).to_s}"
+    "Other #{rand( 9_999_999 ).to_s} stuff #{rand( 9_999_999 ).to_s} are #{rand( 9_999_999 ).to_s} here #{rand( 9_999_999 ).to_s}"
 end
 
 def handler_response_3
-    'This is a custom 404, try to catch it. ;)<br/> Random bit: ' + rand( 999 ).to_s +
+    'This is a custom 404, try to catch it. ;)<br/> Random bit: ' + rand( 9_999_999 ).to_s +
         '<br/>You asked for "' + params[:splat].first.to_s + '", which could not be found.'
 end
 
@@ -24,20 +24,20 @@ get '/static/*' do
 end
 
 get '/dynamic/erratic/code/*' do
-    if @@erratic > 3
+    if $erratic > 3
         return 500
     end
 
-    @@erratic += 1
+    $erratic += 1
 
     'This is a custom 404 which includes the requested resource, try to catch it. ;)' +
         '<br/>You asked for "' + params[:splat].first.to_s + '", which could not be found.'
 end
 
 get '/dynamic/erratic/body/*' do
-    @@erratic += 1
+    $erratic += 1
 
-    "#{'cra' * rand( 99 )} aa#{rand( @@erratic )}azy! #{rand(@@erratic)} " * rand( @@erratic )
+    "#{'cra' * rand( 99 )} aa#{rand( $erratic )}azy! #{rand($erratic)} " * rand( $erratic )
 end
 
 get '/dynamic/*' do
@@ -46,11 +46,11 @@ get '/dynamic/*' do
 end
 
 get '/random/*' do
-    'This is a custom 404, try to catch it. ;)<br/> Random bit: ' + rand( 999 ).to_s
+    'This is a custom 404, try to catch it. ;)<br/> Random bit: ' + rand( 9_999_999 ).to_s
 end
 
 get '/combo/*' do
-    handler_response_1
+    handler_response_3
 end
 
 get '/ignore-after-filename/*' do

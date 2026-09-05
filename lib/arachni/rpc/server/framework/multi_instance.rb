@@ -42,7 +42,8 @@ module MultiInstance
     #
     # @return   [Array<String>]
     def errors( starting_line = 0, &block )
-        return [] if !File.exists? error_logfile
+        return block.call( [] ) if block_given? && !File.exist?( error_logfile )
+        return [] if !File.exist?( error_logfile )
 
         error_strings = error_buffer.dup
 

@@ -137,10 +137,10 @@ describe Arachni::HTTP::Client do
 
     describe Arachni::OptionGroups::HTTP do
         describe '#request_concurrency' do
-            it 'uses it as a max_concurrency' do
+            it 'does not exceed the policy concurrency limit' do
                 @opts.http.request_concurrency = 34
                 subject.reset
-                expect(subject.max_concurrency).to eq(34)
+                expect(subject.max_concurrency).to eq(10)
             end
         end
 
@@ -569,6 +569,7 @@ describe Arachni::HTTP::Client do
 
     describe '#max_concurrency' do
         it 'respects the http_request_concurrency option' do
+            @opts.policy.concurrency_limit = 50
             @opts.http.request_concurrency = 50
             subject.reset
             expect(subject.max_concurrency).to eq(50)
@@ -584,6 +585,16 @@ describe Arachni::HTTP::Client do
     end
 
     describe '#request' do
+        it 'treats policy stops as expected control flow' do
+            @opts.policy.mutation_limit = 1
+            subject.request @url, policy_mutation: true
+
+            expect(subject.instance).not_to receive :print_exception
+            expect(subject.request( @url, policy_mutation: true )).to be_nil
+            expect(Arachni::Runtime.current.policy.decisions.last.reason).
+                to eq :mutation_budget
+        end
+
         it "uses the URL in #{Arachni::Options}#url as a default" do
             url = nil
             subject.request{ |res| url = res.url }
@@ -600,7 +611,7 @@ describe Arachni::HTTP::Client do
         it "fills in #{Arachni::HTTP::Request}#headers_string" do
             host = "#{Arachni::URI(@url).host}:#{Arachni::URI(@url).port}"
             expect(subject.request( @url, mode: :sync ).request.headers_string).to eq(
-                "GET / HTTP/1.1\r\nHost: #{host}\r\nAuthorization: Basic Og==\r\nAccept-Encoding: gzip, " +
+                "GET / HTTP/1.1\r\nHost: #{host}\r\nAccept-Encoding: gzip, " +
                     "deflate\r\nUser-Agent: #{Arachni::Options.http.user_agent}\r\nAccept: text/html," +
                     "application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8\r\n" +
                     "Accept-Language: en-US,en;q=0.8,he;q=0.6\r\n" +
@@ -834,7 +845,7 @@ describe Arachni::HTTP::Client do
                                      mode: :sync,
                                      response_max_size: 0
                 ) do |r|
-                    expect(r.headers).not_to include 'Content-Type'
+                    expect(r.headers['Content-Type']).to be_empty
                     expect(r.body).to be_empty
                 end
 
@@ -842,7 +853,7 @@ describe Arachni::HTTP::Client do
                                  mode: :sync,
                                  response_max_size: 1
                 ) do |r|
-                    expect(r.headers).not_to include 'Content-Type'
+                    expect(r.headers['Content-Type']).to be_empty
                     expect(r.body).to be_empty
                 end
 
@@ -850,7 +861,7 @@ describe Arachni::HTTP::Client do
                                  mode: :sync,
                                  response_max_size: 999999
                 ) do |r|
-                    expect(r.headers).not_to include 'Content-Type'
+                    expect(r.headers['Content-Type']).to be_empty
                     expect(r.body).to be_empty
                 end
 
@@ -858,7 +869,7 @@ describe Arachni::HTTP::Client do
                                  mode: :sync,
                                  response_max_size: 1000000
                 ) do |r|
-                    expect(r.headers).not_to include 'Content-Type'
+                    expect(r.headers['Content-Type']).to be_empty
                     expect(r.body).not_to be_empty
                 end
 
@@ -982,6 +993,7 @@ describe Arachni::HTTP::Client do
             end
             describe ':put' do
                 it 'performs a PUT HTTP request' do
+                    @opts.policy.mode = :invasive
                     body = nil
                     subject.request( @url, method: :put ) { |res| body = res.body }
                     subject.run
@@ -998,6 +1010,7 @@ describe Arachni::HTTP::Client do
             end
             describe ':delete' do
                 it 'performs a POST HTTP request' do
+                    @opts.policy.mode = :invasive
                     body = nil
                     subject.request( @url, method: :delete ) { |res| body = res.body }
                     subject.run
@@ -1086,12 +1099,12 @@ describe Arachni::HTTP::Client do
         end
 
         describe ':cookies' do
-            it 'preserves nullbytess' do
+            it 'encodes nullbytes in names for transport' do
                 cookies = { "name\0" => "val\0" }
                 body = nil
                 subject.request( @url + '/cookies', cookies: cookies ) { |res| body = res.body }
                 subject.run
-                expect(YAML.load( body )).to eq(cookies)
+                expect(YAML.load( body )).to eq({ 'name%00' => "val\0" })
             end
 
             describe 'nil' do
@@ -1353,6 +1366,7 @@ describe Arachni::HTTP::Client do
 
     describe '#trace' do
         it 'queues a TRACE request' do
+            @opts.policy.mode = :invasive
             expect(subject.trace.method).to eq(:trace)
         end
     end

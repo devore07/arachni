@@ -14,11 +14,13 @@ describe name_from_filename do
     end
 
     def issue_count_per_element_per_platform
+        # Counts represent distinct findings after Rack 3 cookie transport
+        # normalization; every configured mutation is still audited.
         {
             access:     {
                 Element::Form         => 15,
                 Element::Link         => 15,
-                Element::Cookie       => 24,
+                Element::Cookie       => 6,
                 Element::Header       => 6,
                 Element::LinkTemplate => 12,
                 Element::JSON         => 12,
@@ -28,7 +30,7 @@ describe name_from_filename do
             db2:        {
                 Element::Form         => 15,
                 Element::Link         => 15,
-                Element::Cookie       => 24,
+                Element::Cookie       => 6,
                 Element::Header       => 6,
                 Element::LinkTemplate => 12,
                 Element::JSON         => 12,
@@ -38,7 +40,7 @@ describe name_from_filename do
             emc:        {
                 Element::Form         => 10,
                 Element::Link         => 10,
-                Element::Cookie       => 16,
+                Element::Cookie       => 4,
                 Element::Header       => 4,
                 Element::LinkTemplate => 8,
                 Element::JSON         => 8,
@@ -48,7 +50,7 @@ describe name_from_filename do
             firebird:   {
                 Element::Form         => 5,
                 Element::Link         => 5,
-                Element::Cookie       => 8,
+                Element::Cookie       => 2,
                 Element::Header       => 2,
                 Element::LinkTemplate => 4,
                 Element::JSON         => 4,
@@ -58,7 +60,7 @@ describe name_from_filename do
             frontbase:  {
                 Element::Form         => 5,
                 Element::Link         => 5,
-                Element::Cookie       => 8,
+                Element::Cookie       => 2,
                 Element::Header       => 2,
                 Element::LinkTemplate => 4,
                 Element::JSON         => 4,
@@ -68,7 +70,7 @@ describe name_from_filename do
             hsqldb:     {
                 Element::Form         => 5,
                 Element::Link         => 5,
-                Element::Cookie       => 8,
+                Element::Cookie       => 2,
                 Element::Header       => 2,
                 Element::LinkTemplate => 4,
                 Element::JSON         => 4,
@@ -78,7 +80,7 @@ describe name_from_filename do
             informix:   {
                 Element::Form         => 15,
                 Element::Link         => 15,
-                Element::Cookie       => 24,
+                Element::Cookie       => 6,
                 Element::Header       => 6,
                 Element::LinkTemplate => 12,
                 Element::JSON         => 12,
@@ -88,7 +90,7 @@ describe name_from_filename do
             ingres:     {
                 Element::Form         => 15,
                 Element::Link         => 15,
-                Element::Cookie       => 24,
+                Element::Cookie       => 6,
                 Element::Header       => 6,
                 Element::LinkTemplate => 12,
                 Element::JSON         => 12,
@@ -98,7 +100,7 @@ describe name_from_filename do
             interbase:  {
                 Element::Form         => 10,
                 Element::Link         => 10,
-                Element::Cookie       => 16,
+                Element::Cookie       => 4,
                 Element::Header       => 4,
                 Element::LinkTemplate => 8,
                 Element::JSON         => 8,
@@ -108,7 +110,7 @@ describe name_from_filename do
             maxdb:      {
                 Element::Form         => 5,
                 Element::Link         => 5,
-                Element::Cookie       => 8,
+                Element::Cookie       => 2,
                 Element::Header       => 2,
                 Element::LinkTemplate => 4,
                 Element::JSON         => 4,
@@ -118,7 +120,7 @@ describe name_from_filename do
             mssql:      {
                 Element::Form         => 97,
                 Element::Link         => 97,
-                Element::Cookie       => 156,
+                Element::Cookie       => 38,
                 Element::Header       => 38,
                 Element::LinkTemplate => 76,
                 Element::JSON         => 78,
@@ -128,7 +130,7 @@ describe name_from_filename do
             mysql:      {
                 Element::Form         => 65,
                 Element::Link         => 65,
-                Element::Cookie       => 104,
+                Element::Cookie       => 26,
                 Element::Header       => 26,
                 Element::LinkTemplate => 52,
                 Element::JSON         => 52,
@@ -138,7 +140,7 @@ describe name_from_filename do
             oracle:     {
                 Element::Form         => 25,
                 Element::Link         => 25,
-                Element::Cookie       => 40,
+                Element::Cookie       => 10,
                 Element::Header       => 10,
                 Element::LinkTemplate => 20,
                 Element::JSON         => 20,
@@ -148,7 +150,7 @@ describe name_from_filename do
             pgsql:      {
                 Element::Form         => 45,
                 Element::Link         => 45,
-                Element::Cookie       => 72,
+                Element::Cookie       => 18,
                 Element::Header       => 18,
                 Element::LinkTemplate => 36,
                 Element::JSON         => 36,
@@ -158,7 +160,7 @@ describe name_from_filename do
             sqlite:     {
                 Element::Form         => 20,
                 Element::Link         => 20,
-                Element::Cookie       => 32,
+                Element::Cookie       => 8,
                 Element::Header       => 8,
                 Element::LinkTemplate => 16,
                 Element::JSON         => 16,
@@ -168,7 +170,7 @@ describe name_from_filename do
             sybase:     {
                 Element::Form         => 15,
                 Element::Link         => 15,
-                Element::Cookie       => 24,
+                Element::Cookie       => 6,
                 Element::Header       => 6,
                 Element::LinkTemplate => 12,
                 Element::JSON         => 12,
@@ -178,7 +180,7 @@ describe name_from_filename do
             java:       {
                 Element::Form         => 10,
                 Element::Link         => 10,
-                Element::Cookie       => 16,
+                Element::Cookie       => 4,
                 Element::Header       => 4,
                 Element::LinkTemplate => 8,
                 Element::JSON         => 8,

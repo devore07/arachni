@@ -623,7 +623,8 @@ You can run `rake spec` to run **all** specs or you can run them selectively usi
 **Please be warned**, the core specs will require a beast of a machine due to the
 necessity to test the Grid/multi-Instance features of the system.
 
-**Note**: _The check specs will take many hours to complete due to the timing-attack tests._
+**Note**: _Timing-attack specs retain every payload and verification phase but
+use fractional-second local fixture delays. Production check delays are unchanged._
 
 ## Bug reports/Feature requests
 

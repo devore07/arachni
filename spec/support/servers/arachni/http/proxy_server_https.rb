@@ -1,6 +1,7 @@
 require 'sinatra/base'
 require 'webrick'
 require 'webrick/https'
+require 'rackup/handler/webrick'
 require 'openssl'
 
 options = {
@@ -19,7 +20,7 @@ class HTTPSServer < Sinatra::Base
 
 end
 
-server = ::Rack::Handler::WEBrick
+server = ::Rackup::Handler::WEBrick
 trap( :INT ) { server.shutdown }
 
-server.run( HTTPSServer, options )
+server.run( HTTPSServer, **options )

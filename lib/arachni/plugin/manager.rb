@@ -90,6 +90,7 @@ class Manager < Arachni::Component::Manager
                 @framework.runtime.activate do
                     exception_jail( false ) do
                         Thread.current[:instance] = instance
+                        sleep 0.01 while @framework.status == :preparing
                         Thread.current[:instance].run
                         Thread.current[:instance].clean_up
                     end
@@ -223,6 +224,7 @@ class Manager < Arachni::Component::Manager
                             Thread.current[:instance].prepare
                         end
 
+                        sleep 0.01 while @framework.status == :preparing
                         Thread.current[:instance].run
                         Thread.current[:instance].clean_up
 

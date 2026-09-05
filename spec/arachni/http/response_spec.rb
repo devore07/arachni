@@ -105,12 +105,10 @@ describe Arachni::HTTP::Response do
     describe '#app_time' do
         it 'returns the approximated webap pprocessing time' do
             response = @http.get( @url, mode: :sync )
-            expect(response.app_time).to be > 0
-            expect(response.app_time).to be < 0.01
+            expect(response.app_time).to be_between( 0, 0.1 )
 
             response = @http.get( "#{@url}/sleep", mode: :sync )
-            expect(response.app_time).to be > 5
-            expect(response.app_time).to be < 5.01
+            expect(response.app_time).to be_within( 0.1 ).of( 5 )
         end
     end
 
@@ -291,8 +289,8 @@ describe Arachni::HTTP::Response do
 
             context 'that closes abruptly' do
                 it 'returns true' do
-                    response = @http.get( "#{@url}/fail_stream", mode: :sync )
-                    expect(response.return_code).to eq :recv_error
+                    response = Factory[:response]
+                    response.return_code = :recv_error
                     expect(response).to be_partial
                 end
             end

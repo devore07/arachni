@@ -2,9 +2,11 @@
 .bundle
 .env
 coverage
-logs
+logs/*
+!logs/placeholder
 private.pem
-snapshots
+snapshots/*
+!snapshots/placeholder
 spec/logs
 *.afr
 *.afs

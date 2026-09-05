@@ -94,10 +94,18 @@ describe Arachni::Element::Header do
         end
     end
 
+    it 'rejects line breaks from names but allows them in values' do
+        described_class::INVALID_INPUT_NAME_DATA.each do |invalid_data|
+            expect(subject.valid_input_name_data?( "stuff #{invalid_data}" )).to be_falsey
+            expect(subject.valid_input_value_data?( "stuff #{invalid_data}" )).to be_truthy
+        end
+    end
+
     describe '.encode' do
         it 'encodes the passed string' do
             v = "stuff \r\n"
-            expect(described_class.encode( v )).to eq(URI.encode( v, "\r\n" ))
+            expect(described_class.encode( v )).
+                to eq(URI::DEFAULT_PARSER.escape( v, "\r\n" ))
         end
     end
     describe '#encode' do
@@ -110,7 +118,8 @@ describe Arachni::Element::Header do
     describe '.decode' do
         it 'URL-decodes the passed string' do
             v = '%25+value%5C+%2B%3D%26%3B'
-            expect(described_class.decode( v )).to eq(URI.decode( v ))
+            expect(described_class.decode( v )).
+                to eq(URI::DEFAULT_PARSER.unescape( v ))
         end
     end
     describe '#decode' do

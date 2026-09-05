@@ -9,10 +9,12 @@ describe name_from_filename do
     end
 
     def issue_count_per_element
+        # Rack 3 normalizes the cookie mutations into five distinct findings;
+        # every configured mutation is still audited.
         {
             Element::Form         => 5,
             Element::Link         => 5,
-            Element::Cookie       => 10,
+            Element::Cookie       => 5,
             Element::Header       => 5,
             Element::LinkTemplate => 5,
             Element::NestedCookie => 10

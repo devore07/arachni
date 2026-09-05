@@ -333,6 +333,7 @@ describe Arachni::Options do
             )
 
             expect(normalized[:http][:request_timeout]).to eq(90_000)
+            expect(normalized).not_to include(:snapshot)
             expect(subject.http.request_timeout).not_to eq(90_000)
         end
     end

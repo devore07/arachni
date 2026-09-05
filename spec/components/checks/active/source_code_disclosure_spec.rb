@@ -13,36 +13,38 @@ describe name_from_filename do
     end
 
     def issue_count_per_element_per_platform
+        # Counts represent distinct findings after Rack 3 cookie/header
+        # transport normalization; every configured mutation is still audited.
         {
             php:    {
                 Element::Form         => 12,
                 Element::Link         => 12,
                 Element::Cookie       => 3,
-                Element::Header       => 4,
+                Element::Header       => 3,
                 Element::LinkTemplate => 10,
                 Element::JSON         => 6,
                 Element::XML          => 8,
-                Element::NestedCookie => 8
+                Element::NestedCookie => 6
             },
             asp: {
                 Element::Form         => 12,
                 Element::Link         => 12,
                 Element::Cookie       => 3,
-                Element::Header       => 4,
+                Element::Header       => 3,
                 Element::LinkTemplate => 10,
                 Element::JSON         => 6,
                 Element::XML          => 8,
-                Element::NestedCookie => 8
+                Element::NestedCookie => 6
             },
             java:    {
                 Element::Form         => 12,
                 Element::Link         => 12,
-                Element::Cookie       => 4,
-                Element::Header       => 4,
+                Element::Cookie       => 3,
+                Element::Header       => 3,
                 Element::LinkTemplate => 10,
                 Element::JSON         => 6,
                 Element::XML          => 8,
-                Element::NestedCookie => 8
+                Element::NestedCookie => 6
             }
         }
     end

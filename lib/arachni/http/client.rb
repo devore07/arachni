@@ -241,6 +241,8 @@ class Client
 
     # Runs all queued requests
     def run
+        return @runtime.activate { run } if @runtime && Runtime.current != @runtime
+
         exception_jail false do
             @burst_runtime = nil
 
@@ -382,6 +384,10 @@ class Client
     #   {Request} when operating in `:async:` `:mode` (the default), {Response}
     #   when in `:async:` `:mode`.
     def request( url = @url, options = {}, &block )
+        if @runtime && Runtime.current != @runtime
+            return @runtime.activate { request( url, options, &block ) }
+        end
+
         fail ArgumentError, 'URL cannot be empty.' if !url
 
         options     = options.dup
@@ -438,6 +444,8 @@ class Client
             queue( request )
             return request.run if request.blocking?
             request
+        rescue Policy::Error
+            nil
         end
     end
 

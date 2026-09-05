@@ -90,14 +90,14 @@ HTML
 end
 
 get '/refreshable_disappear_clear' do
-    @@visited = 0
+    $visited = 0
 end
 
 get '/refreshable_disappear' do
-    @@visited ||= 0
-    @@visited  += 1
+    $visited ||= 0
+    $visited  += 1
 
-    next '' if @@visited > 1
+    next '' if $visited > 1
 
     <<HTML
     <form method="post" action="/refreshable" name="my_form">

@@ -6,6 +6,7 @@ end
 
 get '/sleep' do
     sleep 5
+    'Slept'
 end
 
 get '/text' do

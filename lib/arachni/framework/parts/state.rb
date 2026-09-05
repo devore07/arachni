@@ -119,6 +119,7 @@ module State
         @session = nil
 
         runtime.clean_up
+        state.clear_status_messages
         true
     end
 

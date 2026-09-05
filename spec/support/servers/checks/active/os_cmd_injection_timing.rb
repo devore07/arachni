@@ -21,19 +21,18 @@ def exec( platform, str, prefix = nil, postfix = nil )
     time = str.scan( Regexp.new( r ) ).flatten.first
     return if !time
 
-    # ping runtime is -1 second of the injected payload
-    sleep( Integer( time ) - 1) if time
+    sleep( Integer( time ) / 1000.0 ) if time
 end
 
 def variations
-    @@v ||= [ '', '&', '&&', '|', ';' ]
+    $v ||= [ '', '&', '&&', '|', ';' ]
 end
 
 def get_variations( platform, str )
     time = str.scan( Regexp.new( REGEXP[platform] ) ).flatten.first
     return if !time
 
-    sleep( Integer( time ) - 1 )
+    sleep( Integer( time ) / 1000.0 )
 
     ''
 end

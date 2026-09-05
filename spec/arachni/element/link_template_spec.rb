@@ -243,7 +243,8 @@ describe Arachni::Element::LinkTemplate do
     describe '.decode' do
         it 'URL-decodes the passed string' do
             v = '%25+value%5C+%2B%3D%26%3B'
-            expect(described_class.decode( v )).to eq(URI.decode( v ))
+            expect(described_class.decode( v )).
+                to eq(URI::DEFAULT_PARSER.unescape( v ))
         end
     end
     describe '#decode' do

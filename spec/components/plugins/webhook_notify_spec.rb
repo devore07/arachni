@@ -26,15 +26,18 @@ describe name_from_filename do
             expect(actual_results['success']).to eq true
             expect(actual_results['status']).to eq 'ok'
             expect(actual_results['message']).to eq 'No error'
-            expect(actual_results['response']).to eq(
-                "HTTP/1.1 200 OK\r\n" <<
-                "Content-Type: text/html;charset=utf-8\r\n" <<
-                "X-XSS-Protection: 1; mode=block\r\n" <<
-                "X-Content-Type-Options: nosniff\r\n" <<
-                "X-Frame-Options: SAMEORIGIN\r\n" <<
-                "Content-Length: 174\r\n\r\n" <<
-                "[\"application/json\",\"{\\\"SEED\\\":\\\"#{Arachni::Utilities.random_seed}\\\",\\\"URL\\\":\\\"#{options.url}\\\",\\\"MAX_SEVERITY\\\":\\\"\\\",\\\"ISSUE_COUNT\\\":\\\"0\\\",\\\"DURATION\\\":\\\"#{framework.report.delta_time}\\\"}\"]"
-            )
+            response = actual_results['response']
+            expect(response).to start_with("HTTP/1.1 200 OK\r\n")
+
+            content_type, payload = JSON.parse(response.split("\r\n\r\n", 2).last)
+            expect(content_type).to eq('application/json')
+            expect(JSON.parse(payload)).to eq({
+                'SEED'         => framework.runtime.random_seed,
+                'URL'          => options.url,
+                'MAX_SEVERITY' => '',
+                'ISSUE_COUNT'  => '0',
+                'DURATION'     => framework.report.delta_time
+            })
         end
     end
 
@@ -55,14 +58,17 @@ describe name_from_filename do
             expect(actual_results['success']).to eq true
             expect(actual_results['status']).to eq 'ok'
             expect(actual_results['message']).to eq 'No error'
-            expect(actual_results['response']).to eq(
-                "HTTP/1.1 200 OK\r\n" <<
-                "Content-Type: text/html;charset=utf-8\r\n" <<
-                "X-XSS-Protection: 1; mode=block\r\n" <<
-                "X-Content-Type-Options: nosniff\r\n" <<
-                "X-Frame-Options: SAMEORIGIN\r\n" <<
-                "Content-Length: 185\r\n\r\n" <<
-                "[\"application/xml\",\"<SEED>#{Arachni::Utilities.random_seed}</SEED><URL>#{options.url}</URL><MAX_SEVERITY></MAX_SEVERITY><ISSUE_COUNT>0</ISSUE_COUNT><DURATION>#{framework.report.delta_time}</DURATION>\"]"
+            response = actual_results['response']
+            expect(response).to start_with("HTTP/1.1 200 OK\r\n")
+
+            content_type, payload = JSON.parse(response.split("\r\n\r\n", 2).last)
+            expect(content_type).to eq('application/xml')
+            expect(payload).to eq(
+                "<SEED>#{framework.runtime.random_seed}</SEED>" <<
+                "<URL>#{options.url}</URL>" <<
+                '<MAX_SEVERITY></MAX_SEVERITY>' <<
+                '<ISSUE_COUNT>0</ISSUE_COUNT>' <<
+                "<DURATION>#{framework.report.delta_time}</DURATION>"
             )
         end
     end

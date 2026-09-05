@@ -6,7 +6,6 @@
     web site for more information on licensing and terms of use.
 =end
 
-require 'childprocess'
 require 'open3'
 require 'time'
 require 'watir'
@@ -76,7 +75,8 @@ class Browser
     ELEMENT_APPEARANCE_TIMEOUT = 5
 
     ASSET_EXTENSIONS = Set.new(%w( css js jpg jpeg png gif json ))
-    BROWSER_EXECUTABLES = %w[google-chrome chromium chromium-browser].freeze
+    BROWSER_EXECUTABLES =
+        %w[chrome-headless-shell google-chrome chromium chromium-browser].freeze
 
     INPUT_EVENTS          = Set.new([
         :change, :blur, :focus, :select, :keyup, :keypress, :keydown, :input
@@ -180,6 +180,8 @@ class Browser
 
             {
                 browser_path:    browser_path.freeze,
+                browser_name:    File.basename( browser_path ) ==
+                    'chrome-headless-shell' ? 'chrome-headless-shell' : 'chrome',
                 browser_version: browser_version.freeze,
                 driver_path:     driver_path.freeze,
                 driver_version:  driver_version.freeze,
@@ -214,9 +216,12 @@ class Browser
         def find_executable( configured, candidates, label )
             path = configured.to_s
             if path.empty?
-                path = candidates.map do |name|
-                    Selenium::WebDriver::Platform.find_binary name
-                end.compact.first.to_s
+                directories = ENV.fetch( 'PATH', '' ).split( File::PATH_SEPARATOR )
+                path = candidates.product( directories ).map do |name, directory|
+                    File.join( directory, name )
+                end.find do |candidate|
+                    File.file?( candidate ) && File.executable?( candidate )
+                end.to_s
             end
             if path.empty?
                 raise Error::MissingExecutable,
@@ -1212,9 +1217,12 @@ class Browser
             args: [
                         "--user-data-dir=#{@profile_directory}",
                         "--proxy-server=#{proxy_uri.host}:#{proxy_uri.port}",
+                        "--proxy-bypass-list=<-loopback>",
+                        "--window-size=#{@width},#{@height}",
                         "--headless"
             ]
         )
+        chrome_options.browser_name = compatibility[:browser_name]
         chrome_options.binary = compatibility[:browser_path]
         chrome_options.add_option(
             'goog:loggingPrefs',
@@ -1369,7 +1377,7 @@ class Browser
     end
 
     def drain_log( type )
-        @selenium.manage.logs.get( type ).each { |entry| yield entry }
+        @selenium.logs.get( type ).each { |entry| yield entry }
     rescue Selenium::WebDriver::Error::WebDriverError
         nil
     end

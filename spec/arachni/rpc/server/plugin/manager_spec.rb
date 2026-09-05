@@ -48,9 +48,13 @@ describe 'Arachni::RPC::Server::Plugin::Manager' do
 
     describe '#merge_results' do
         it "delegates to ##{Arachni::Data::Plugins}#merge_results" do
-            plugins = Arachni::RPC::Server::Framework.new.plugins
-            expect(Arachni::Data.plugins).to receive(:merge_results)
-            plugins.merge_results( [ distributable: { results: { stuff: 2 } } ] )
+            framework = Arachni::RPC::Server::Framework.new
+            plugins   = framework.plugins
+            results   = [ distributable: { results: { stuff: 2 } } ]
+
+            expect(framework.runtime.data.plugins).
+                to receive(:merge_results).with( plugins, results )
+            plugins.merge_results results
         end
     end
 

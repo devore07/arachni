@@ -1,7 +1,8 @@
 shared_examples_for "component" do
 
     before( :all ) do
-        Arachni::Options.reset
+        options = Arachni::Options.reset
+        allow_test_server_targets options
         options.http.user_agent = 'arachni_user'
 
         @name = name

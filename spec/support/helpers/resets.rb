@@ -17,6 +17,7 @@ def reset_options
     opts.paths.checks         = fixtures_path + 'checks/'
     opts.paths.fingerprinters = fixtures_path + 'fingerprinters/'
     opts.paths.logs           = "#{Dir.tmpdir}/arachni-spec-logs/"
+    opts.snapshot.save_path   = "#{Dir.tmpdir}/"
     FileUtils.mkdir_p opts.paths.logs
 
     allow_test_server_targets opts
@@ -28,7 +29,7 @@ def allow_test_server_targets( options )
     options.policy.allowed_private_ranges = Addrinfo.
         getaddrinfo( Socket.gethostname, nil, :INET ).
         map { |address| "#{address.ip_address}/32" }.
-        push( '0.0.0.0/32' ).uniq
+        push( '0.0.0.0/32', '127.0.0.1/32' ).uniq
 
     options
 end

@@ -6,6 +6,9 @@
     web site for more information on licensing and terms of use.
 =end
 
+require 'digest/sha2'
+require 'net/http'
+
 module Arachni
 class Browser
 
@@ -143,6 +146,8 @@ class Javascript
     def wait_till_ready
         print_debug_level_2 'Waiting for custom JS...'
 
+        raise_inline_call_tracing_error
+
         if !supported?
             print_debug_level_2 '...unsupported.'
             return
@@ -152,6 +157,7 @@ class Javascript
 
         while !ready?
             sleep 0.1
+            raise_inline_call_tracing_error
 
             if Time.now - t > Options.browser_cluster.job_timeout
                 print_debug_level_2 '...timed out.'
@@ -162,6 +168,8 @@ class Javascript
         refresh
         print_debug_level_2 '...done.'
         true
+    ensure
+        stop_inline_call_tracing
     end
 
     # @return   [Bool]
@@ -198,29 +206,39 @@ class Javascript
     # response bodies, CSP, and cache semantics remain untouched.
     def instrument( response )
         clear_instrumentation
+        configured_taints = taints( response )
+        source = instrumentation_source( configured_taints )
+        trace_inline_calls = configured_taints.any? || custom_taints?
+        @inline_call_bootstrap_digest = Digest::SHA256.hexdigest( source ) if
+            trace_inline_calls
         result = @browser.selenium.execute_cdp(
             'Page.addScriptToEvaluateOnNewDocument',
-            source: instrumentation_source( response )
+            source: source
         )
         @instrumentation_id = result['identifier'] || result[:identifier]
         fail Error, 'Chrome did not return an instrumentation identifier.' if
             !@instrumentation_id
 
+        start_inline_call_tracing if trace_inline_calls
         true
+    rescue
+        clear_instrumentation
+        raise
     end
 
     def clear_instrumentation
-        return if !@instrumentation_id
-
-        @browser.selenium.execute_cdp(
-            'Page.removeScriptToEvaluateOnNewDocument',
-            identifier: @instrumentation_id
-        )
+        if @instrumentation_id
+            @browser.selenium.execute_cdp(
+                'Page.removeScriptToEvaluateOnNewDocument',
+                identifier: @instrumentation_id
+            )
+        end
         true
     rescue Selenium::WebDriver::Error::WebDriverError
         false
     ensure
         @instrumentation_id = nil
+        stop_inline_call_tracing
     end
 
     # ponytail: refresh after browser quiescence; continuous late-loaded SPA
@@ -332,6 +350,198 @@ class Javascript
 
     private
 
+    def start_inline_call_tracing
+        selenium = @browser.selenium
+        return if !selenium.respond_to?( :capabilities )
+
+        chrome_options = selenium.capabilities['goog:chromeOptions'] || {}
+        debugger_address = chrome_options['debuggerAddress'].to_s
+        return if debugger_address.empty?
+
+        uri = URI( "http://#{debugger_address}/json/list" )
+        if !loopback_host?( uri.host )
+            fail Error, 'Chrome exposed a non-loopback debugger address.'
+        end
+
+        response = Net::HTTP.start(
+            uri.host, uri.port, open_timeout: 5, read_timeout: 5
+        ) { |http| http.get( uri.request_uri ) }
+        if !response.is_a?( Net::HTTPSuccess )
+            fail Error, 'Could not enumerate the local Chrome targets.'
+        end
+
+        targets = ::JSON.parse( response.body ).select { |target| target['type'] == 'page' }
+        if targets.size != 1
+            fail Error, "Expected one Chrome page target, got #{targets.size}."
+        end
+
+        websocket_uri = URI( targets.first.fetch( 'webSocketDebuggerUrl' ) )
+        if websocket_uri.scheme != 'ws' || !loopback_host?( websocket_uri.host ) ||
+            websocket_uri.port != uri.port
+            fail Error, 'Chrome exposed an invalid page debugger endpoint.'
+        end
+
+        @inline_call_connection = Selenium::WebDriver::WebSocketConnection.new(
+            url: websocket_uri.to_s
+        )
+        @inline_call_breakpoints = {}
+        @inline_call_script_urls = {}
+        @inline_call_ready = false
+        @inline_call_tracing_error = nil
+        @inline_call_connection.add_callback( 'Debugger.scriptParsed' ) do |params|
+            @inline_call_script_urls[params['scriptId']] = params['url'].to_s
+        end
+        @inline_call_connection.add_callback( 'Debugger.paused' ) do |params|
+            handle_inline_call_pause params
+        end
+        inline_call_command 'Debugger.enable'
+        set_inline_call_instrumentation
+    rescue
+        stop_inline_call_tracing
+        raise
+    end
+
+    def handle_inline_call_pause( params )
+        if params['reason'] == 'instrumentation'
+            add_inline_call_breakpoints params
+        else
+            refresh_at_inline_call params
+        end
+    rescue => e
+        @inline_call_tracing_error ||= e
+    ensure
+        begin
+            inline_call_command 'Debugger.resume' if @inline_call_connection
+        rescue => e
+            @inline_call_tracing_error ||= e
+        end
+    end
+
+    def add_inline_call_breakpoints( params )
+        frame = params.dig( 'callFrames', 0 )
+        return if !frame
+
+        location = frame['location']
+        if !@inline_call_ready
+            source = inline_call_command(
+                'Debugger.getScriptSource', scriptId: location['scriptId']
+            ).dig( 'result', 'scriptSource' ).to_s
+            @inline_call_ready = Digest::SHA256.hexdigest( source ) ==
+                @inline_call_bootstrap_digest
+            @inline_call_bootstrap_digest = nil if @inline_call_ready
+            return
+        end
+        return if @inline_call_script_urls[location['scriptId']].to_s.empty?
+
+        start = {
+            scriptId:    location['scriptId'],
+            lineNumber:  location['lineNumber'],
+            columnNumber: location['columnNumber']
+        }
+        locations = inline_call_command(
+            'Debugger.getPossibleBreakpoints',
+            start: start,
+            restrictToFunction: true
+        ).dig( 'result', 'locations' ) || []
+        return if !locations.first
+
+        id = inline_call_command(
+            'Debugger.setBreakpoint', location: locations.first
+        ).dig( 'result', 'breakpointId' )
+        @inline_call_breakpoints[id] = true if id
+    end
+
+    def refresh_at_inline_call( params )
+        id = Array( params['hitBreakpoints'] ).find do |candidate|
+            @inline_call_breakpoints.include?( candidate )
+        end
+        return if !id
+        @inline_call_breakpoints.delete id
+
+        remove_inline_call_instrumentation
+        inline_call_command 'Debugger.removeBreakpoint', breakpointId: id
+
+        frame_id = params.dig( 'callFrames', 0, 'callFrameId' )
+        inline_call_command(
+            'Debugger.evaluateOnCallFrame',
+            callFrameId: frame_id,
+            expression:  "if (typeof #{@taint_tracer.js_object} !== 'undefined') { " \
+                         "#{@taint_tracer.stub.function( :update_tracers )}; }",
+            returnByValue: true,
+            silent:        true
+        )
+    ensure
+        set_inline_call_instrumentation if
+            @inline_call_connection && !@inline_call_instrumentation_id
+    end
+
+    def set_inline_call_instrumentation
+        result = inline_call_command(
+            'Debugger.setInstrumentationBreakpoint',
+            instrumentation: 'beforeScriptExecution'
+        )
+        @inline_call_instrumentation_id = result.dig( 'result', 'breakpointId' )
+        fail Error, 'Chrome did not return an inline-call breakpoint identifier.' if
+            !@inline_call_instrumentation_id
+    end
+
+    def remove_inline_call_instrumentation
+        return if !@inline_call_instrumentation_id
+
+        inline_call_command(
+            'Debugger.removeBreakpoint',
+            breakpointId: @inline_call_instrumentation_id
+        )
+    ensure
+        @inline_call_instrumentation_id = nil
+    end
+
+    def inline_call_command( method, params = {} )
+        response = @inline_call_connection.send_cmd(
+            method: method,
+            params: params
+        )
+        if response['error']
+            fail Error, "Chrome debugger rejected #{method}: " \
+                        "#{response.dig( 'error', 'message' )}"
+        end
+        response
+    end
+
+    def stop_inline_call_tracing
+        connection = @inline_call_connection
+        return if !connection
+
+        begin
+            remove_inline_call_instrumentation
+            @inline_call_breakpoints.keys.each do |id|
+                inline_call_command 'Debugger.removeBreakpoint', breakpointId: id
+            end
+        rescue StandardError
+            nil
+        ensure
+            begin
+                connection.close
+            rescue StandardError
+                nil
+            end
+            @inline_call_connection = nil
+            @inline_call_breakpoints = {}
+            @inline_call_script_urls = {}
+            @inline_call_bootstrap_digest = nil
+            @inline_call_ready = false
+            @inline_call_instrumentation_id = nil
+        end
+    end
+
+    def raise_inline_call_tracing_error
+        raise @inline_call_tracing_error if @inline_call_tracing_error
+    end
+
+    def loopback_host?( host )
+        %w[127.0.0.1 ::1 localhost].include? host
+    end
+
     def taints( response )
         taints = {}
 
@@ -376,9 +586,9 @@ class Javascript
             "/* #{token}_tokenDOMMonitor_initialize_stop */"
     end
 
-    def wrapped_taint_tracer_initializer( response )
+    def wrapped_taint_tracer_initializer( configured_taints )
         "/* #{token}_initialize_start */ " <<
-            "#{@taint_tracer.stub.function( :initialize, taints( response ) )} " <<
+            "#{@taint_tracer.stub.function( :initialize, configured_taints )} " <<
             "/* #{token}_initialize_stop */"
     end
 
@@ -390,16 +600,20 @@ class Javascript
         "window._#{token} = true"
     end
 
-    def instrumentation_source( response )
+    def instrumentation_source( configured_taints )
         [
             read_script( :polyfills ),
             read_script( :taint_tracer ),
             read_script( :dom_monitor ),
             wrapped_dom_monitor_initializer,
-            wrapped_taint_tracer_initializer( response ),
+            wrapped_taint_tracer_initializer( configured_taints ),
             "#{js_initialization_signal};",
             wrapped_custom_code
         ].join "\n"
+    end
+
+    def custom_taints?
+        custom_code.to_s.include? "#{@taint_tracer.js_object}.taints="
     end
 
     def read_script( filename )

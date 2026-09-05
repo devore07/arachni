@@ -78,9 +78,10 @@ describe Arachni::Report do
 
         it "restores 'options'" do
             restored.options.delete :input
-            subject.options.delete :input
+            expected = Arachni::Options.rpc_data_to_hash( data['options'] )
+            expected.delete :input
 
-            expect(restored.options).to eq(subject.options)
+            expect(restored.options).to eq(expected)
         end
 
         %w(start_datetime finish_datetime).each do |attribute|
@@ -114,9 +115,9 @@ describe Arachni::Report do
            expect(report.options).to eq(Arachni::Options.to_hash)
         end
 
-        it 'defaults to Arachni::Options#to_hash' do
+        it 'defaults to RPC-safe Arachni::Options' do
             new  = described_class.new.options
-            hash = Arachni::Options.to_hash
+            hash = Arachni::Options.rpc_data_to_hash( Arachni::Options.to_rpc_data )
 
             new.delete :input
             hash.delete :input
@@ -212,7 +213,7 @@ describe Arachni::Report do
 
     describe '.read_summary' do
         it 'returns summary' do
-            @report_file = report.save
+            @report_file = report.save( Dir.tmpdir )
             expect(described_class.read_summary( @report_file )).to eq(
                 Arachni::RPC::Serializer.load( Arachni::RPC::Serializer.dump( report.summary ) )
             )
@@ -221,7 +222,9 @@ describe Arachni::Report do
 
     describe '#save' do
         it 'dumps the object to a file' do
-            @report_file = report.save
+            Dir.chdir Dir.tmpdir do
+                @report_file = report.save
+            end
 
             expect(described_class.load( @report_file )).to eq(report)
         end
@@ -229,7 +232,7 @@ describe Arachni::Report do
         context 'when given a location' do
             context 'which is a filepath' do
                 it 'saves the object to that file' do
-                    @report_file = 'report'
+                    @report_file = File.join( Dir.tmpdir, 'report' )
                     report.save( @report_file )
 
                     expect(described_class.load( @report_file )).to eq(report)
@@ -249,7 +252,7 @@ describe Arachni::Report do
 
     describe '#to_afr' do
         it 'returns the object in AFR format' do
-            @report_file = report.save
+            @report_file = report.save( Dir.tmpdir )
 
             expect(IO.binread( @report_file )).to eq(report.to_afr)
         end

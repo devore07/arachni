@@ -6,9 +6,10 @@ describe Arachni::RPC::Server::Dispatcher::Service do
     before( :all ) do
         Arachni::Options.paths.services = "#{fixtures_path}services/"
 
-        @dispatcher = dispatcher_spawn
-
-        @instance_count = 5
+        @instance_count = 2
+        @dispatcher = dispatcher_spawn(
+            pool_size: @instance_count, fork: true
+        )
         @instance_count.times { @dispatcher.dispatch }
     end
 

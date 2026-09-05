@@ -2,34 +2,33 @@ PATH
   remote: .
   specs:
     arachni (1.6.1.3)
-      addressable (>= 2.8.0)
-      arachni-rpc (~> 0.2.1.4)
-      awesome_print (= 1.6.1)
-      bundler
-      childprocess (= 0.9.0)
+      addressable (= 2.9.0)
+      arachni-rpc (= 0.2.1.4)
+      awesome_print (= 1.9.2)
+      bundler (= 4.0.17)
       coderay (= 1.1.2)
-      concurrent-ruby (= 1.0.5)
-      concurrent-ruby-ext (= 1.0.5)
-      http_parser.rb (= 0.6.0)
-      kramdown (>= 2.3.0)
-      loofah (>= 2.3.1)
-      msgpack (= 1.2.4)
-      nokogiri
-      oj (= 3.6.5)
-      oj_mimic_json (= 1.0.1)
-      ox (= 2.9.4)
-      pony (= 1.12)
-      puma (>= 4.3.9)
-      rack (= 2.2.3.1)
-      rack-test
-      rb-readline (= 0.5.5)
-      rubyzip (>= 1.3.0)
-      selenium-webdriver (= 4.1.0)
-      sinatra (= 2.2.0)
-      sinatra-contrib (= 2.2.0)
-      terminal-table (= 1.8.0)
-      typhoeus (= 1.3.0)
-      watir (= 6.19.1)
+      concurrent-ruby (= 1.3.8)
+      concurrent-ruby-ext (= 1.3.8)
+      http_parser.rb (= 0.8.1)
+      kramdown (= 2.5.2)
+      loofah (= 2.25.2)
+      msgpack (= 1.8.4)
+      mutex_m (= 0.3.0)
+      nokogiri (= 1.19.4)
+      oj (= 3.17.4)
+      ox (= 2.14.28)
+      pony (= 1.13.1)
+      puma (= 8.0.2)
+      rack (= 3.2.6)
+      rack-test (= 2.2.0)
+      rubyzip (= 3.4.1)
+      selenium-webdriver (= 4.46.0)
+      sinatra (= 4.2.1)
+      sinatra-contrib (= 4.2.1)
+      terminal-table (= 4.0.0)
+      typhoeus (= 1.6.0)
+      watir (= 7.3.0)
+      webrick (= 1.9.2)
 
 GEM
   remote: https://rubygems.org/
@@ -39,25 +38,25 @@ GEM
     arachni-reactor (0.1.3.2)
     arachni-rpc (0.2.1.4)
       arachni-reactor (~> 0.1.2)
-    awesome_print (1.6.1)
+    awesome_print (1.9.2)
+    base64 (0.3.0)
     benchmark-ips (2.15.1)
-    childprocess (0.9.0)
-      ffi (~> 1.0, >= 1.0.11)
+    bigdecimal (4.1.2)
     coderay (1.1.2)
-    concurrent-ruby (1.0.5)
-    concurrent-ruby-ext (1.0.5)
-      concurrent-ruby (= 1.0.5)
+    concurrent-ruby (1.3.8)
+    concurrent-ruby-ext (1.3.8)
+      concurrent-ruby (= 1.3.8)
     crass (1.0.7)
     date (3.5.1)
     diff-lcs (1.6.2)
     ethon (0.18.0)
       ffi (>= 1.15.0)
       logger
-    faker (3.4.2)
+    faker (3.8.0)
       i18n (>= 1.8.11, < 2)
     ffi (1.17.4)
-    http_parser.rb (0.6.0)
-    i18n (1.14.8)
+    http_parser.rb (0.8.1)
+    i18n (1.15.2)
       concurrent-ruby (~> 1.0)
     io-console (0.8.2)
     kramdown (2.5.2)
@@ -76,11 +75,11 @@ GEM
     method_source (1.1.0)
     mini_mime (1.1.5)
     mini_portile2 (2.8.9)
-    msgpack (1.2.4)
-    multi_json (1.15.0)
-    mustermann (1.1.2)
-      ruby2_keywords (~> 0.0.1)
-    net-imap (0.4.25)
+    msgpack (1.8.4)
+    multi_json (1.21.1)
+    mustermann (3.1.1)
+    mutex_m (0.3.0)
+    net-imap (0.6.6)
       date
       net-protocol
     net-pop (0.1.2)
@@ -90,29 +89,38 @@ GEM
     net-smtp (0.5.1)
       net-protocol
     nio4r (2.7.5)
-    nokogiri (1.15.7)
+    nokogiri (1.19.4)
       mini_portile2 (~> 2.8.2)
       racc (~> 1.4)
-    oj (3.6.5)
-    oj_mimic_json (1.0.1)
-    ox (2.9.4)
-    pony (1.12)
+    oj (3.17.4)
+      bigdecimal (>= 3.0)
+      ostruct (>= 0.2)
+    ostruct (0.6.3)
+    ox (2.14.28)
+      bigdecimal (>= 3.0)
+    pony (1.13.1)
       mail (>= 2.0)
     pry (0.16.0)
       coderay (~> 1.1)
       method_source (~> 1.0)
       reline (>= 0.6.0)
-    public_suffix (5.1.1)
-    puma (6.6.1)
+    public_suffix (7.0.5)
+    puma (8.0.2)
       nio4r (~> 2.0)
     racc (1.8.1)
-    rack (2.2.3.1)
-    rack-protection (2.2.0)
-      rack
+    rack (3.2.6)
+    rack-protection (4.2.1)
+      base64 (>= 0.1.0)
+      logger (>= 1.6.0)
+      rack (>= 3.0.0, < 4)
+    rack-session (2.1.2)
+      base64 (>= 0.1.0)
+      rack (>= 3.0.0)
     rack-test (2.2.0)
       rack (>= 1.3)
+    rackup (2.3.1)
+      rack (>= 3)
     rake (13.4.2)
-    rb-readline (0.5.5)
     redcarpet (3.6.1)
     regexp_parser (2.12.0)
     reline (0.6.3)
@@ -132,36 +140,43 @@ GEM
       rspec-support (~> 3.13.0)
     rspec-support (3.13.7)
     ruby-mass (0.1.3)
-    ruby2_keywords (0.0.5)
-    rubyzip (2.4.1)
-    selenium-webdriver (4.1.0)
-      childprocess (>= 0.5, < 5.0)
+    rubyzip (3.4.1)
+    selenium-webdriver (4.46.0)
+      base64 (~> 0.2)
+      logger (~> 1.4)
       rexml (~> 3.2, >= 3.2.5)
-      rubyzip (>= 1.2.2)
-    sinatra (2.2.0)
-      mustermann (~> 1.0)
-      rack (~> 2.2)
-      rack-protection (= 2.2.0)
+      rubyzip (>= 1.2.2, < 4.0)
+      websocket (~> 1.0)
+    sinatra (4.2.1)
+      logger (>= 1.6.0)
+      mustermann (~> 3.0)
+      rack (>= 3.0.0, < 4)
+      rack-protection (= 4.2.1)
+      rack-session (>= 2.0.0, < 3)
       tilt (~> 2.0)
-    sinatra-contrib (2.2.0)
-      multi_json
-      mustermann (~> 1.0)
-      rack-protection (= 2.2.0)
-      sinatra (= 2.2.0)
+    sinatra-contrib (4.2.1)
+      multi_json (>= 0.0.2)
+      mustermann (~> 3.0)
+      rack-protection (= 4.2.1)
+      sinatra (= 4.2.1)
       tilt (~> 2.0)
     stackprof (0.2.28)
     sys-proctable (1.3.0)
       ffi (~> 1.1)
-    terminal-table (1.8.0)
-      unicode-display_width (~> 1.1, >= 1.1.1)
+    terminal-table (4.0.0)
+      unicode-display_width (>= 1.1.1, < 4)
     tilt (2.8.0)
     timeout (0.6.1)
-    typhoeus (1.3.0)
-      ethon (>= 0.9.0)
-    unicode-display_width (1.8.0)
-    watir (6.19.1)
+    typhoeus (1.6.0)
+      ethon (>= 0.18.0)
+    unicode-display_width (3.2.0)
+      unicode-emoji (~> 4.1)
+    unicode-emoji (4.2.0)
+    watir (7.3.0)
       regexp_parser (>= 1.2, < 3)
-      selenium-webdriver (>= 3.142.7)
+      selenium-webdriver (~> 4.2)
+    webrick (1.9.2)
+    websocket (1.2.11)
     yard (0.9.45)
 
 PLATFORMS
@@ -169,17 +184,99 @@ PLATFORMS
 
 DEPENDENCIES
   arachni!
-  benchmark-ips
-  faker
-  memory_profiler
-  pry
-  rake (>= 12.3.3)
-  redcarpet
-  rspec
-  ruby-mass
-  stackprof
-  sys-proctable
-  yard
+  benchmark-ips (= 2.15.1)
+  faker (= 3.8.0)
+  memory_profiler (= 1.0.2)
+  pry (= 0.16.0)
+  rackup (= 2.3.1)
+  rake (= 13.4.2)
+  redcarpet (= 3.6.1)
+  rspec (= 3.13.2)
+  ruby-mass (= 0.1.3)
+  stackprof (= 0.2.28)
+  sys-proctable (= 1.3.0)
+  yard (= 0.9.45)
+
+CHECKSUMS
+  addressable (2.9.0) sha256=7fdf6ac3660f7f4e867a0838be3f6cf722ace541dd97767fa42bc6cfa980c7af
+  arachni (1.6.1.3)
+  arachni-reactor (0.1.3.2) sha256=9b2b4408d65c4b360fcf178401c3f43992611d4648920d8c3a09ee85daca7b80
+  arachni-rpc (0.2.1.4) sha256=8f061c5a87ae4e08eff1de5c2f7be3b2f3497237b124e44961e35064b3f27f5e
+  awesome_print (1.9.2) sha256=e99b32b704acff16d768b3468680793ced40bfdc4537eb07e06a4be11133786e
+  base64 (0.3.0) sha256=27337aeabad6ffae05c265c450490628ef3ebd4b67be58257393227588f5a97b
+  benchmark-ips (2.15.1) sha256=07a1a9f3c6105ecaf68c174fc3fbcddd71a0e9ada6236ae03093a0dcfd812d59
+  bigdecimal (4.1.2) sha256=53d217666027eab4280346fba98e7d5b66baaae1b9c3c1c0ffe89d48188a3fbd
+  bundler (4.0.17) sha256=214e21431b5665dd2f99df8a5511c6b151d7a72e8015c8b38f8b775b61cbb6c1
+  coderay (1.1.2) sha256=9efc1b3663fa561ccffada890bd1eec3a5466808ebc711ab1c5d300617d96a97
+  concurrent-ruby (1.3.8) sha256=b2f1be836e968ccc78ccfce277ea79c72a88633f22306782c16ff23fb415d1e1
+  concurrent-ruby-ext (1.3.8) sha256=3fe03002088978dffe6fdd01259b9b025d0b6d9bbfb96e5273866796af6bb6c3
+  crass (1.0.7) sha256=94868719948664c89ddcaf0a37c65048413dfcb1c869470a5f7a7ceb5390b295
+  date (3.5.1) sha256=750d06384d7b9c15d562c76291407d89e368dda4d4fff957eb94962d325a0dc0
+  diff-lcs (1.6.2) sha256=9ae0d2cba7d4df3075fe8cd8602a8604993efc0dfa934cff568969efb1909962
+  ethon (0.18.0) sha256=b598afc9f30448cb068b850714b7d6948e941476095d04f90a4ac65b8d6efcb2
+  faker (3.8.0) sha256=c147b308df73a90f27a4fc84f18d4c22ef0ad9c2a64b2b61c86fd0ca71753efc
+  ffi (1.17.4) sha256=bcd1642e06f0d16fc9e09ac6d49c3a7298b9789bcb58127302f934e437d60acf
+  http_parser.rb (0.8.1) sha256=9ae8df145b39aa5398b2f90090d651c67bd8e2ebfe4507c966579f641e11097a
+  i18n (1.15.2) sha256=00f9eb62412fe593b2a65a97daa75300d37abb8f7202ec748e94b6d46a9dd1b5
+  io-console (0.8.2) sha256=d6e3ae7a7cc7574f4b8893b4fca2162e57a825b223a177b7afa236c5ef9814cc
+  kramdown (2.5.2) sha256=1ba542204c66b6f9111ff00dcc26075b95b220b07f2905d8261740c82f7f02fa
+  logger (1.7.0) sha256=196edec7cc44b66cfb40f9755ce11b392f21f7967696af15d274dde7edff0203
+  loofah (2.25.2) sha256=2007f746959ac65552456e04b433e83deb22759ab38c838b4445c70e43425918
+  mail (2.9.1) sha256=06574eca475253d6c18145dd70af80d0eb970182d55053497c5f4d797ea160e8
+  memory_profiler (1.0.2) sha256=0e7c5c2a1a7bea5b5a05b9df25b2d628afa0db37b9344ba42b42eb8a604762df
+  method_source (1.1.0) sha256=181301c9c45b731b4769bc81e8860e72f9161ad7d66dd99103c9ab84f560f5c5
+  mini_mime (1.1.5) sha256=8681b7e2e4215f2a159f9400b5816d85e9d8c6c6b491e96a12797e798f8bccef
+  mini_portile2 (2.8.9) sha256=0cd7c7f824e010c072e33f68bc02d85a00aeb6fce05bb4819c03dfd3c140c289
+  msgpack (1.8.4) sha256=4411c22d350dd1c20250f7eada3cca2695438c2f769cf0782f0cd065d90a3e7b
+  multi_json (1.21.1) sha256=e6126a31808e3b4d19f483c775ceac34df190dffa62adfb63a165ee14ba68080
+  mustermann (3.1.1) sha256=4c6170c7234d5499c345562ba7c7dfe73e1754286dcc1abb053064d66a127198
+  mutex_m (0.3.0) sha256=cfcb04ac16b69c4813777022fdceda24e9f798e48092a2b817eb4c0a782b0751
+  net-imap (0.6.6) sha256=96aa4ee50df3060203e649efc341f53480b791d49e150f2fdebf68beb141a8df
+  net-pop (0.1.2) sha256=848b4e982013c15b2f0382792268763b748cce91c9e91e36b0f27ed26420dff3
+  net-protocol (0.2.2) sha256=aa73e0cba6a125369de9837b8d8ef82a61849360eba0521900e2c3713aa162a8
+  net-smtp (0.5.1) sha256=ed96a0af63c524fceb4b29b0d352195c30d82dd916a42f03c62a3a70e5b70736
+  nio4r (2.7.5) sha256=6c90168e48fb5f8e768419c93abb94ba2b892a1d0602cb06eef16d8b7df1dca1
+  nokogiri (1.19.4) sha256=50c951611c92bca05c51411aef45f1cbc50f2821c4802758c5c6d34696533ab5
+  oj (3.17.4) sha256=733fe3bcb7a5d985bd2e943620b7bea1bffb2809318af7021c841b833a6858e1
+  ostruct (0.6.3) sha256=95a2ed4a4bd1d190784e666b47b2d3f078e4a9efda2fccf18f84ddc6538ed912
+  ox (2.14.28) sha256=0b0bf5a1076a747a65d6ae99c6ffb1a9b03d021d08ae26d4e387f5040486b32d
+  pony (1.13.1) sha256=ab507c8ade8b35de96f1e75c0ae4566a3c40ac8a0d5101433969b6fd29c718a7
+  pry (0.16.0) sha256=d76c69065698ed1f85e717bd33d7942c38a50868f6b0673c636192b3d1b6054e
+  public_suffix (7.0.5) sha256=1a8bb08f1bbea19228d3bed6e5ed908d1cb4f7c2726d18bd9cadf60bc676f623
+  puma (8.0.2) sha256=c8ed871dfbbe66448ea9ffd46692342d9804d4071522b52b5331b7b6e7b686fb
+  racc (1.8.1) sha256=4a7f6929691dbec8b5209a0b373bc2614882b55fc5d2e447a21aaa691303d62f
+  rack (3.2.6) sha256=5ed78e1f73b2e25679bec7d45ee2d4483cc4146eb1be0264fc4d94cb5ef212c2
+  rack-protection (4.2.1) sha256=cf6e2842df8c55f5e4d1a4be015e603e19e9bc3a7178bae58949ccbb58558bac
+  rack-session (2.1.2) sha256=595434f8c0c3473ae7d7ac56ecda6cc6dfd9d37c0b2b5255330aa1576967ffe8
+  rack-test (2.2.0) sha256=005a36692c306ac0b4a9350355ee080fd09ddef1148a5f8b2ac636c720f5c463
+  rackup (2.3.1) sha256=6c79c26753778e90983761d677a48937ee3192b3ffef6bc963c0950f94688868
+  rake (13.4.2) sha256=cb825b2bd5f1f8e91ca37bddb4b9aaf345551b4731da62949be002fa89283701
+  redcarpet (3.6.1) sha256=d444910e6aa55480c6bcdc0cdb057626e8a32c054c29e793fa642ba2f155f445
+  regexp_parser (2.12.0) sha256=35a916a1d63190ab5c9009457136ae5f3c0c7512d60291d0d1378ba18ce08ebb
+  reline (0.6.3) sha256=1198b04973565b36ec0f11542ab3f5cfeeec34823f4e54cebde90968092b1835
+  rexml (3.4.4) sha256=19e0a2c3425dfbf2d4fc1189747bdb2f849b6c5e74180401b15734bc97b5d142
+  rspec (3.13.2) sha256=206284a08ad798e61f86d7ca3e376718d52c0bc944626b2349266f239f820587
+  rspec-core (3.13.6) sha256=a8823c6411667b60a8bca135364351dda34cd55e44ff94c4be4633b37d828b2d
+  rspec-expectations (3.13.5) sha256=33a4d3a1d95060aea4c94e9f237030a8f9eae5615e9bd85718fe3a09e4b58836
+  rspec-mocks (3.13.8) sha256=086ad3d3d17533f4237643de0b5c42f04b66348c28bf6b9c2d3f4a3b01af1d47
+  rspec-support (3.13.7) sha256=0640e5570872aafefd79867901deeeeb40b0c9875a36b983d85f54fb7381c47c
+  ruby-mass (0.1.3) sha256=e158ae3e34cd9e643a082c688d9278a81c71fd2ef377168e37381e7b2ca8a2b0
+  rubyzip (3.4.1) sha256=0a79e745b5c25872ebd148457df5665da8530ed8626c993b01457128f173ca02
+  selenium-webdriver (4.46.0) sha256=cb6cfa6f79eac041749df0b14cdcb0e9fe5df3715a64c77bfaa56b345b99f957
+  sinatra (4.2.1) sha256=b7aeb9b11d046b552972ade834f1f9be98b185fa8444480688e3627625377080
+  sinatra-contrib (4.2.1) sha256=10d091c944d268aa910c618ea40a3c3ebe0533e6e32990d84af92235a3d26b4a
+  stackprof (0.2.28) sha256=4ec2ace02f386012b40ca20ef80c030ad711831f59511da12e83b34efb0f9a04
+  sys-proctable (1.3.0) sha256=31f61ad79aa0d4412155132beadf2b7ca706a6badce4ad2dfeda5d1ca4916e54
+  terminal-table (4.0.0) sha256=f504793203f8251b2ea7c7068333053f0beeea26093ec9962e62ea79f94301d2
+  tilt (2.8.0) sha256=ba472eb2716fe1e04112d6d219a9dae938ec09a6a1e2ad3ecc7922e79bde3721
+  timeout (0.6.1) sha256=78f57368a7e7bbadec56971f78a3f5ecbcfb59b7fcbb0a3ed6ddc08a5094accb
+  typhoeus (1.6.0) sha256=bacc41c23e379547e29801dc235cd1699b70b955a1ba3d32b2b877aa844c331d
+  unicode-display_width (3.2.0) sha256=0cdd96b5681a5949cdbc2c55e7b420facae74c4aaf9a9815eee1087cb1853c42
+  unicode-emoji (4.2.0) sha256=519e69150f75652e40bf736106cfbc8f0f73aa3fb6a65afe62fefa7f80b0f80f
+  watir (7.3.0) sha256=9aabb3f64c8be912745863743ab9cbdb3f750f431df21b2360b517850692e46f
+  webrick (1.9.2) sha256=beb4a15fc474defed24a3bda4ffd88a490d517c9e4e6118c3edce59e45864131
+  websocket (1.2.11) sha256=b7e7a74e2410b5e85c25858b26b3322f29161e300935f70a0e0d3c35e0462737
+  yard (0.9.45) sha256=52e211493f7cb8a3ebf7e104a25a1e73937a3103092545d34cb88fafebb3dc51
 
 BUNDLED WITH
-   2.1.4
+  4.0.17

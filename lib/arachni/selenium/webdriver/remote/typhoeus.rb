@@ -12,6 +12,11 @@ module Http
 # be used on *nix.
 class Typhoeus < Common
 
+    def initialize( client_config: nil )
+        super
+        @timeout = Arachni::Options.browser_cluster.job_timeout
+    end
+
     private
 
     def request( verb, url, headers, payload )
@@ -24,7 +29,7 @@ class Typhoeus < Common
             maxredirs:      MAX_REDIRECTS,
             followlocation: true,
 
-            timeout:        Arachni::Options.browser_cluster.job_timeout,
+            timeout:        @timeout,
 
             nosignal:       true,
 

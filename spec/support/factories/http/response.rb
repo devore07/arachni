@@ -19,7 +19,7 @@ end
 Factory.define :html_response do
     Arachni::HTTP::Response.new(
         url:     'http://test.com',
-        body:    Faker::Lorem.paragraph( 3 ),
+        body:    Faker::Lorem.paragraph( sentence_count: 3 ),
         time:    1.2,
         request: Factory.create( :request ),
         headers: {

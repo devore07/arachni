@@ -195,9 +195,9 @@ module Master
 
             q = Queue.new
             options.spawns.times do
-                dispatcher.dispatch( multi_self_url ) do |instance_info|
-                    enslave( instance_info ){ |b| q << true }
-                end
+                instance_info = nil
+                sleep 0.1 until (instance_info = dispatcher.dispatch( multi_self_url ))
+                enslave( instance_info ){ |b| q << true }
             end
 
             options.spawns.times { q.pop }
